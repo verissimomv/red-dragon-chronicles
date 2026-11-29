@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Silkscreen', ui-monospace, monospace;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    font-family: var(--font-sans);
+    background-color: #181526;
+    color: #3b1f10;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pixel-canvas {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Stardew Valley inspired carved wood + warm parchment pixel frames */
+.sv-wood-box {
+  background-color: #f6e4bc;
+  color: #3b1f10;
+  border: 3px solid #592914;
+  box-shadow:
+    inset 0 0 0 3px #c97d3b,
+    inset 0 0 0 5px #8c481e,
+    0 6px 0 rgba(20, 10, 8, 0.55);
+}
+
+.sv-wood-dark {
+  background-color: #3d2115;
+  color: #fdf2d6;
+  border: 3px solid #22100a;
+  box-shadow:
+    inset 0 0 0 2px #a45b2a,
+    inset 0 0 0 4px #633118,
+    0 5px 0 rgba(16, 8, 6, 0.65);
+}
+
+/* Handheld carved-timber console deck for portrait mobile controls */
+.sv-handheld-deck {
+  background-color: #2f1910;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(164, 91, 42, 0.08) 0px,
+      rgba(164, 91, 42, 0.08) 4px,
+      transparent 4px,
+      transparent 16px
+    );
+  box-shadow:
+    inset 0 3px 0 #7a421f,
+    inset 0 6px 0 #472312;
+}
+
+.sv-btn-primary {
+  background-color: #c83e2b;
+  color: #fff9ec;
+  border: 3px solid #4a1410;
+  box-shadow:
+    inset 0 3px 0 #eb6b4e,
+    inset 0 -3px 0 #8f2218,
+    0 4px 0 #38100c;
+  transition: transform 90ms ease, background-color 120ms ease;
+}
+
+.sv-btn-primary:hover {
+  background-color: #d94b36;
+}
+
+.sv-btn-primary:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 #eb6b4e,
+    0 2px 0 #38100c;
+}
+
+.sv-btn-wood {
+  background-color: #e6b873;
+  color: #3b1f10;
+  border: 3px solid #592914;
+  box-shadow:
+    inset 0 3px 0 #f7dca6,
+    inset 0 -3px 0 #b87b3c,
+    0 4px 0 rgba(34, 16, 10, 0.7);
+  transition: transform 90ms ease, background-color 120ms ease;
+}
+
+.sv-btn-wood:hover {
+  background-color: #f0c988;
+}
+
+.sv-btn-wood:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 #f7dca6,
+    0 2px 0 rgba(34, 16, 10, 0.7);
+}
+
+.pixel-stroke {
+  text-shadow:
+    2px 2px 0 #23110a,
+    -1px -1px 0 #23110a,
+    1px -1px 0 #23110a,
+    -1px 1px 0 #23110a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

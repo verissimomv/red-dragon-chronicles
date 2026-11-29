@@ -1,0 +1,6 @@
+{
+  "name": "Red Dragon Chronicles: 1839–2026",
+  "description": "Jogo de plataforma 2D/2.5D com estética 64-bits que retrata a História Moderna da China em 4 fases jogáveis, das Guerras do Ópio aos trens Maglev modernos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
