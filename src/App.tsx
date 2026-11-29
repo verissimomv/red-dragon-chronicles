@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CrossroadsModal } from './components/CrossroadsModal';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
+import { EndingScene } from './components/EndingScene';
 import {
   GameHud,
   GameplayFloatingAlerts,
@@ -78,6 +79,7 @@ export default function App() {
   const engineRef = useRef<RedDragonEngine | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [endingStartSec, setEndingStartSec] = useState(0);
   const [layout, setLayout] = useState<ViewportLayout>(() => readViewportLayout());
 
   const handleTouchDir = useCallback((dir: 'left' | 'right', active: boolean) => {
@@ -131,7 +133,11 @@ export default function App() {
     const stageId = (stageParam >= 1 && stageParam <= 7 ? stageParam - 1 : 0) as StageId;
     const jumpToBoss = params.get('boss') === '1';
 
-    if (cutsceneParam && VALID_CUTSCENES.includes(cutsceneParam)) {
+    if (params.get('ending') === '1') {
+      const startSec = Number(params.get('endingT') || '0');
+      setEndingStartSec(Number.isFinite(startSec) && startSec >= 0 ? startSec : 0);
+      engine.openEnding();
+    } else if (cutsceneParam && VALID_CUTSCENES.includes(cutsceneParam)) {
       engine.openCutscene(cutsceneParam);
     } else if (crossroadsParam && VALID_CROSSROADS.includes(crossroadsParam)) {
       const nextMap: Record<CrossroadsId, StageId> = {
@@ -152,7 +158,10 @@ export default function App() {
 
   // Re-sync canvas resolution right after switching between full-bleed & handheld split-screen
   const isGameplayHudPhase =
-    hud.phase !== 'title' && hud.phase !== 'cutscene' && hud.phase !== 'crossroads';
+    hud.phase !== 'title' &&
+    hud.phase !== 'cutscene' &&
+    hud.phase !== 'crossroads' &&
+    hud.phase !== 'ending';
   const isPortraitHandheld = layout.useHandheldSplit && isGameplayHudPhase;
 
   useEffect(() => {
@@ -268,6 +277,17 @@ export default function App() {
         <CrossroadsModal
           crossroads={hud.activeCrossroads}
           onSelect={(choiceId) => engineRef.current?.selectCrossroadsChoice(choiceId)}
+        />
+      )}
+
+      {hud.phase === 'ending' && (
+        <EndingScene
+          summary={hud.lastSummary}
+          initialElapsedSec={endingStartSec}
+          onComplete={() => {
+            setEndingStartSec(0);
+            engineRef.current?.returnToTitle();
+          }}
         />
       )}
 

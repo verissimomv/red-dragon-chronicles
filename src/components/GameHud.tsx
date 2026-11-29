@@ -35,18 +35,23 @@ const ROMAN_ACTS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'] as const;
 function PixelHeartIcon({ filled, className }: { filled: boolean; className: string }) {
   return (
     <svg viewBox="0 0 12 12" className={className} shapeRendering="crispEdges" aria-hidden="true">
-      <rect x="2" y="1" width="3" height="2" fill="#3b120e" />
-      <rect x="7" y="1" width="3" height="2" fill="#3b120e" />
-      <rect x="1" y="2" width="10" height="4" fill="#3b120e" />
-      <rect x="2" y="6" width="8" height="2" fill="#3b120e" />
-      <rect x="4" y="8" width="4" height="2" fill="#3b120e" />
-      <rect x="5" y="10" width="2" height="1" fill="#3b120e" />
-      <rect x="2" y="2" width="3" height="3" fill={filled ? '#d93829' : '#d6c196'} />
-      <rect x="7" y="2" width="3" height="3" fill={filled ? '#d93829' : '#d6c196'} />
-      <rect x="2" y="4" width="8" height="2" fill={filled ? '#d93829' : '#d6c196'} />
-      <rect x="3" y="6" width="6" height="2" fill={filled ? '#b52418' : '#bfa87c'} />
-      <rect x="5" y="8" width="2" height="2" fill={filled ? '#b52418' : '#bfa87c'} />
-      {filled && <rect x="3" y="3" width="2" height="1" fill="#ff9e8a" />}
+      <rect x="2" y="1" width="3" height="2" fill="#380c1c" />
+      <rect x="7" y="1" width="3" height="2" fill="#380c1c" />
+      <rect x="1" y="2" width="10" height="4" fill="#380c1c" />
+      <rect x="2" y="6" width="8" height="2" fill="#380c1c" />
+      <rect x="4" y="8" width="4" height="2" fill="#380c1c" />
+      <rect x="5" y="10" width="2" height="1" fill="#380c1c" />
+      <rect x="2" y="2" width="3" height="3" fill={filled ? '#ff2a55' : '#dfd2b5'} />
+      <rect x="7" y="2" width="3" height="3" fill={filled ? '#ff2a55' : '#dfd2b5'} />
+      <rect x="2" y="4" width="8" height="2" fill={filled ? '#f01e4a' : '#dfd2b5'} />
+      <rect x="3" y="6" width="6" height="2" fill={filled ? '#b81139' : '#bfb091'} />
+      <rect x="5" y="8" width="2" height="2" fill={filled ? '#8a0a29' : '#bfb091'} />
+      {filled && (
+        <>
+          <rect x="3" y="2" width="2" height="1" fill="#ff9eb5" />
+          <rect x="3" y="3" width="1" height="1" fill="#ffffff" />
+        </>
+      )}
     </svg>
   );
 }
@@ -54,18 +59,19 @@ function PixelHeartIcon({ filled, className }: { filled: boolean; className: str
 function StanceGlyph({ isBlue, className }: { isBlue: boolean; className: string }) {
   return (
     <svg viewBox="0 0 16 16" className={className} shapeRendering="crispEdges" aria-hidden="true">
-      <rect x="1" y="1" width="14" height="14" fill="#2b160d" />
-      <rect x="2" y="2" width="12" height="12" fill={isBlue ? '#1c86b5' : '#c83226'} />
+      <rect x="1" y="1" width="14" height="14" fill="#1c1430" />
+      <rect x="2" y="2" width="12" height="12" fill={isBlue ? '#1c96db' : '#db3530'} />
+      <rect x="2" y="2" width="12" height="2" fill={isBlue ? '#78e0ff' : '#ff8570'} />
       {isBlue ? (
         <>
-          <rect x="4" y="9" width="8" height="3" fill="#e0f7ff" />
-          <rect x="5" y="5" width="6" height="2" fill="#8ce8ff" />
+          <rect x="4" y="9" width="8" height="3" fill="#e6fbff" />
+          <rect x="5" y="5" width="6" height="2" fill="#9ef0ff" />
         </>
       ) : (
         <>
-          <rect x="7" y="3" width="3" height="4" fill="#ffe885" />
-          <rect x="5" y="7" width="6" height="2" fill="#ffe885" />
-          <rect x="6" y="9" width="3" height="4" fill="#ffe885" />
+          <rect x="7" y="3" width="3" height="4" fill="#fff099" />
+          <rect x="5" y="7" width="6" height="2" fill="#fff099" />
+          <rect x="6" y="9" width="3" height="4" fill="#fff099" />
         </>
       )}
     </svg>

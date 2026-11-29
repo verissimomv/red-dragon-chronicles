@@ -483,7 +483,7 @@ export function CutsceneOverlay({ cutscene, onComplete, onAdvanceBlip }: Cutscen
             >
               {isLastLine
                 ? cutscene.id === 'epilogue'
-                  ? 'Concluir Crônica'
+                  ? 'Ver Encerramento'
                   : cutscene.id === 'boss_intro'
                   ? 'Enfrentar Chefe'
                   : 'Avançar'

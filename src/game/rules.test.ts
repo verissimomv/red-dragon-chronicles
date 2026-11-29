@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT_BACKGROUNDS, computeParallaxOffset, getActBackground } from './backgrounds';
+import { BOSS_THEMES, getBossTheme } from './bossThemes';
+import { ENDING_ERAS, ENDING_TIMELINE, evaluateEndingState, lerpHexColor } from './endingTimeline';
 import { HISTORICAL_SCROLLS } from './historicalScrolls';
 import { STAGE_META, buildStage } from './levels';
 import {
@@ -616,6 +618,89 @@ test('Viewport layout classifier & canvas metrics keep mobile portrait handheld 
     );
   }
 });
+
+test('All 7 Act Bosses define unique era-themed palettes, labels, and segment profiles matching each Act', () => {
+  assert.equal(Object.keys(BOSS_THEMES).length, 7);
+  const seenLabels = new Set<string>();
+  const seenPrimaries = new Set<string>();
+  for (const stageId of [0, 1, 2, 3, 4, 5, 6] as const) {
+    const stage = buildStage(stageId);
+    assert.ok(stage.bossConfig, `Act ${stageId + 1} must define bossConfig`);
+    const theme = getBossTheme(stage.bossConfig.archetype);
+    assert.equal(theme.stageId, stageId);
+    assert.ok(theme.themeLabel.length > 5);
+    assert.ok(theme.segmentSpacing >= 24);
+    assert.ok(!seenLabels.has(theme.themeLabel), `Duplicate boss theme label: ${theme.themeLabel}`);
+    assert.ok(!seenPrimaries.has(theme.primary), `Duplicate boss primary color: ${theme.primary}`);
+    seenLabels.add(theme.themeLabel);
+    seenPrimaries.add(theme.primary);
+  }
+});
+
+test('Pixel-art sunrise ending timeline steps through all 7 eras, triggers transmutation pulses, dissipates into dark, shows Obrigado por jogar, and completes', () => {
+  assert.equal(ENDING_ERAS.length, 7);
+  const years = new Set(ENDING_ERAS.map((e) => e.year));
+  assert.equal(years.size, 7);
+  assert.equal(ENDING_ERAS[0].year, '1839');
+  assert.equal(ENDING_ERAS[6].year, '2035');
+
+  // Fade-in starts at Era 0 with low sun
+  const start = evaluateEndingState(0.2);
+  assert.equal(start.stage, 'fade_in');
+  assert.equal(start.eraIndex, 0);
+  assert.equal(start.dissipateProgress, 0);
+  assert.equal(start.thankYouOpacity, 0);
+  assert.equal(start.done, false);
+
+  // Sun rises monotonically across all 7 eras and transmutation triggers at era boundaries
+  let prevSun = start.sunProgress;
+  for (let i = 0; i < 7; i++) {
+    const midT = i * ENDING_TIMELINE.eraDuration + 1.8;
+    const mid = evaluateEndingState(midT);
+    assert.equal(mid.eraIndex, i, `Expected eraIndex ${i} at t=${midT}`);
+    assert.ok(mid.sunProgress >= prevSun, `Sun should rise monotonically across era ${i}`);
+    prevSun = mid.sunProgress;
+
+    if (i > 0) {
+      const morphT = i * ENDING_TIMELINE.eraDuration + 0.42;
+      const morph = evaluateEndingState(morphT);
+      assert.equal(morph.prevEraIndex, i - 1);
+      assert.equal(morph.eraIndex, i);
+      assert.ok(morph.transmutePulse > 0.7, `Expected strong transmutation pulse entering era ${i}`);
+    }
+  }
+
+  // Dark dissipation phase ramps 0 -> 1 smoothly
+  const dissMid = evaluateEndingState(ENDING_TIMELINE.dissipateStart + ENDING_TIMELINE.dissipateDuration * 0.5);
+  assert.equal(dissMid.stage, 'dissipate');
+  assert.ok(dissMid.dissipateProgress > 0.3 && dissMid.dissipateProgress < 0.7);
+  assert.equal(dissMid.thankYouOpacity, 0);
+
+  // "Obrigado por jogar" emerges cleanly after full dissipation
+  const thanks = evaluateEndingState(ENDING_TIMELINE.thankYouStart + 2.2);
+  assert.equal(thanks.stage, 'thank_you');
+  assert.equal(thanks.dissipateProgress, 1);
+  assert.ok(thanks.thankYouOpacity > 0.95);
+  assert.equal(thanks.done, false);
+
+  // Fade out to Title Screen & completion
+  const fadeOut = evaluateEndingState(ENDING_TIMELINE.fadeToTitleStart + 0.7);
+  assert.equal(fadeOut.stage, 'fade_to_title');
+  assert.ok(fadeOut.thankYouOpacity > 0.1 && fadeOut.thankYouOpacity < 0.9);
+
+  const done = evaluateEndingState(ENDING_TIMELINE.totalDuration + 0.1);
+  assert.equal(done.stage, 'done');
+  assert.equal(done.done, true);
+
+  // Verify chained lerpHexColor returns valid #rrggbb hex and never collapses to black
+  const midColor = lerpHexColor('#204080', '#80c0ff', 0.5);
+  assert.match(midColor, /^#[0-9a-f]{6}$/);
+  const chainedColor = lerpHexColor(midColor, '#ffe699', 0.5);
+  assert.match(chainedColor, /^#[0-9a-f]{6}$/);
+  assert.notEqual(chainedColor, '#000000');
+});
+
+
 
 
 

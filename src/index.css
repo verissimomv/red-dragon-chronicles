@@ -40,93 +40,94 @@
   image-rendering: crisp-edges;
 }
 
-/* Stardew Valley inspired carved wood + warm parchment pixel frames */
+/* Minish Cap GBA gilded parchment + bronze-gold cel-shaded bevel frames */
 .sv-wood-box {
-  background-color: #f6e4bc;
-  color: #3b1f10;
-  border: 3px solid #592914;
+  background-color: #fff6dc;
+  color: #2b1a14;
+  border: 3px solid #241630;
   box-shadow:
-    inset 0 0 0 3px #c97d3b,
-    inset 0 0 0 5px #8c481e,
-    0 6px 0 rgba(20, 10, 8, 0.55);
+    inset 0 0 0 3px #e5a93c,
+    inset 0 0 0 5px #8f501e,
+    inset 0 6px 0 rgba(255, 255, 255, 0.65),
+    0 6px 0 rgba(18, 12, 32, 0.58);
 }
 
 .sv-wood-dark {
-  background-color: #3d2115;
-  color: #fdf2d6;
-  border: 3px solid #22100a;
+  background-color: #261b3d;
+  color: #fff8e2;
+  border: 3px solid #140d24;
   box-shadow:
-    inset 0 0 0 2px #a45b2a,
-    inset 0 0 0 4px #633118,
-    0 5px 0 rgba(16, 8, 6, 0.65);
+    inset 0 0 0 2px #f0b941,
+    inset 0 0 0 4px #633880,
+    0 5px 0 rgba(12, 8, 24, 0.68);
 }
 
-/* Handheld carved-timber console deck for portrait mobile controls */
+/* Handheld GBA console deck for portrait mobile controls */
 .sv-handheld-deck {
-  background-color: #2f1910;
+  background-color: #221938;
   background-image:
     repeating-linear-gradient(
       90deg,
-      rgba(164, 91, 42, 0.08) 0px,
-      rgba(164, 91, 42, 0.08) 4px,
+      rgba(240, 185, 65, 0.08) 0px,
+      rgba(240, 185, 65, 0.08) 4px,
       transparent 4px,
       transparent 16px
     );
   box-shadow:
-    inset 0 3px 0 #7a421f,
-    inset 0 6px 0 #472312;
+    inset 0 3px 0 #d99b38,
+    inset 0 6px 0 #4d2e69;
 }
 
 .sv-btn-primary {
-  background-color: #c83e2b;
-  color: #fff9ec;
-  border: 3px solid #4a1410;
+  background-color: #db3530;
+  color: #fffdf5;
+  border: 3px solid #2b0f18;
   box-shadow:
-    inset 0 3px 0 #eb6b4e,
-    inset 0 -3px 0 #8f2218,
-    0 4px 0 #38100c;
+    inset 0 3px 0 #ff7b66,
+    inset 0 -3px 0 #941c1d,
+    0 4px 0 #1e0b12;
   transition: transform 90ms ease, background-color 120ms ease;
 }
 
 .sv-btn-primary:hover {
-  background-color: #d94b36;
+  background-color: #ed463e;
 }
 
 .sv-btn-primary:active {
   transform: translateY(2px);
   box-shadow:
-    inset 0 2px 0 #eb6b4e,
-    0 2px 0 #38100c;
+    inset 0 2px 0 #ff7b66,
+    0 2px 0 #1e0b12;
 }
 
 .sv-btn-wood {
-  background-color: #e6b873;
-  color: #3b1f10;
-  border: 3px solid #592914;
+  background-color: #f2c86b;
+  color: #2b1a14;
+  border: 3px solid #241630;
   box-shadow:
-    inset 0 3px 0 #f7dca6,
-    inset 0 -3px 0 #b87b3c,
-    0 4px 0 rgba(34, 16, 10, 0.7);
+    inset 0 3px 0 #fff1b8,
+    inset 0 -3px 0 #c27e29,
+    0 4px 0 rgba(20, 12, 34, 0.72);
   transition: transform 90ms ease, background-color 120ms ease;
 }
 
 .sv-btn-wood:hover {
-  background-color: #f0c988;
+  background-color: #fad882;
 }
 
 .sv-btn-wood:active {
   transform: translateY(2px);
   box-shadow:
-    inset 0 2px 0 #f7dca6,
-    0 2px 0 rgba(34, 16, 10, 0.7);
+    inset 0 2px 0 #fff1b8,
+    0 2px 0 rgba(20, 12, 34, 0.72);
 }
 
 .pixel-stroke {
   text-shadow:
-    2px 2px 0 #23110a,
-    -1px -1px 0 #23110a,
-    1px -1px 0 #23110a,
-    -1px 1px 0 #23110a;
+    2px 2px 0 #1a1026,
+    -1px -1px 0 #1a1026,
+    1px -1px 0 #1a1026,
+    -1px 1px 0 #1a1026;
 }
 
 @media (prefers-reduced-motion: reduce) {

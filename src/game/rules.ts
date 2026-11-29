@@ -263,6 +263,8 @@ export interface StepPlayerEvents {
   jumped: boolean;
   doubleJumped: boolean;
   landed: boolean;
+  landingSpeed: number;
+  landingPlatformKind: Platform['kind'] | null;
   dashed: boolean;
   stanceToggled: boolean;
   bluePlatformCreated: boolean;
@@ -286,6 +288,8 @@ export function stepPlayerPhysics(
     jumped: false,
     doubleJumped: false,
     landed: false,
+    landingSpeed: 0,
+    landingPlatformKind: null,
     dashed: false,
     stanceToggled: false,
     bluePlatformCreated: false,
@@ -323,9 +327,11 @@ export function stepPlayerPhysics(
   player.scaleX += (1 - player.scaleX) * Math.min(1, dt * 14);
   player.scaleY += (1 - player.scaleY) * Math.min(1, dt * 14);
 
-  // Stance toggle ('E')
+  // Stance toggle ('E') with snappy GBA chibi squash-pop feedback
   if (input.stanceJustPressed) {
     player.stance = toggleStance(player.stance);
+    player.scaleX = 1.22;
+    player.scaleY = 0.84;
     events.stanceToggled = true;
   }
 
@@ -596,10 +602,14 @@ export function stepPlayerPhysics(
 
     if (bestLandPlatform) {
       player.y = bestLandPlatform.y - player.h;
-      if (!wasGrounded && player.vy > 180) {
+      if (!wasGrounded && player.vy > 110) {
+        const impactVy = player.vy;
+        const squash = Math.min(0.28, 0.14 + (impactVy / PHYSICS.MAX_FALL_SPEED) * 0.14);
         events.landed = true;
-        player.scaleX = 1.2;
-        player.scaleY = 0.8;
+        events.landingSpeed = impactVy;
+        events.landingPlatformKind = bestLandPlatform.kind;
+        player.scaleX = 1 + squash;
+        player.scaleY = 1 - squash * 0.85;
       }
       player.vy = 0;
       player.grounded = true;

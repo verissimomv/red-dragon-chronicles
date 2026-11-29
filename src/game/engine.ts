@@ -1,5 +1,6 @@
 import { RetroAudioEngine } from './audio';
 import { getActBackground, type ActBackgroundConfig } from './backgrounds';
+import { getBossTheme } from './bossThemes';
 import { buildStage } from './levels';
 import {
   HISTORICAL_CROSSROADS,
@@ -409,8 +410,7 @@ export class RedDragonEngine {
       onDone ??
       (() => {
         if (id === 'epilogue') {
-          this.setPhase('victory');
-          this.emitHud(true);
+          this.openEnding();
         } else {
           this.setPhase('playing');
           this.audio.setTrackForStage(this.stageId);
@@ -534,6 +534,18 @@ export class RedDragonEngine {
     } else {
       this.startGame(0, false, false);
     }
+  }
+
+  public openEnding(): void {
+    this.audio.unlock();
+    this.clearInputs();
+    this.activeCutscene = null;
+    this.activeCrossroads = null;
+    this.onCutsceneDone = null;
+    this.setPhase('ending');
+    this.audio.setTrack('ending');
+    this.audio.setPaused(false);
+    this.emitHud(true);
   }
 
   public returnToTitle(): void {
@@ -1732,15 +1744,17 @@ export class RedDragonEngine {
       this.addFloatingText(boss.x + boss.w * 0.5, boss.y - 14, 'GRAVIDADE DISTORCIDA!', '#d8b4fe');
     }
 
-    // Update undulating dragon segments trailing the head
-    let leaderX = boss.x + boss.w * 0.72;
+    // Update archetype-specific trailing segments (railcars, escort barges, dragon coils, etc.)
+    const bossTheme = getBossTheme(boss.archetype);
+    let leaderX = boss.x + boss.w * 0.78;
     let leaderY = boss.y + boss.h * 0.5;
     for (let i = 0; i < boss.segments.length; i++) {
       const seg = boss.segments[i];
-      const desiredX = leaderX + 26;
-      const desiredY = leaderY + Math.sin(boss.animTime * 5.2 - i * 0.65) * 14;
-      seg.x += (desiredX - seg.x) * Math.min(1, dt * 10);
-      seg.y += (desiredY - seg.y) * Math.min(1, dt * 10);
+      const desiredX = leaderX + bossTheme.segmentSpacing;
+      const desiredY =
+        leaderY + Math.sin(boss.animTime * bossTheme.segmentWaveFreq - i * 0.65) * bossTheme.segmentWaveAmp;
+      seg.x += (desiredX - seg.x) * Math.min(1, dt * bossTheme.segmentFollowRate);
+      seg.y += (desiredY - seg.y) * Math.min(1, dt * bossTheme.segmentFollowRate);
       leaderX = seg.x;
       leaderY = seg.y;
     }
@@ -1752,7 +1766,7 @@ export class RedDragonEngine {
           boss.x + Math.random() * boss.w,
           boss.y + Math.random() * boss.h,
           10,
-          '#fbbf24',
+          bossTheme.particleColor,
           100,
           320,
           'spark',
@@ -1842,6 +1856,7 @@ export class RedDragonEngine {
             fromPlayer: false,
             damage: diff.enemyDamage,
             kind: 'boss_orb',
+            bossArchetype: boss.archetype,
             gravity: 0,
             life: 3.2,
             maxLife: 3.2,
@@ -1878,12 +1893,13 @@ export class RedDragonEngine {
             fromPlayer: false,
             damage: diff.bossHeavyDamage,
             kind: 'boss_beam',
+            bossArchetype: boss.archetype,
             gravity: 0,
             life: 1.9,
             maxLife: 1.9,
           });
         }
-        this.spawnParticles(boss.x + boss.w * 0.5, 512, 18, '#fbbf24', 90, 280, 'spark', 420);
+        this.spawnParticles(boss.x + boss.w * 0.5, 512, 18, bossTheme.particleColor, 90, 280, 'spark', 420);
       }
       if (boss.actionTimer <= 0) {
         boss.action = 'hover';
@@ -2089,8 +2105,7 @@ export class RedDragonEngine {
     this.audio.playSfx(isFinalVictory ? 'victory' : 'stage_clear');
     if (isFinalVictory) {
       this.openCutscene('epilogue', () => {
-        this.setPhase('victory');
-        this.emitHud(true);
+        this.openEnding();
       });
     } else {
       this.setPhase('stage_clear');

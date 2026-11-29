@@ -140,15 +140,11 @@ export function TitleOverlay({
             onOpenGlossary();
           }}
           className={`${
-            isLandscapeMobile ? 'py-1.5 px-1 text-[10px]' : 'py-2 sm:py-2.5 px-1 sm:px-2 text-[10px] sm:text-xs md:text-sm'
-          } font-display font-bold bg-[#7d3f1d] text-[#ffe596] hover:bg-[#944d25] transition-colors cursor-pointer leading-tight`}
+            isLandscapeMobile ? 'py-1.5 px-1 text-[10px]' : 'py-1.5 sm:py-2 px-1 text-[10px] sm:text-xs'
+          } font-display font-bold bg-[#7d3f1d] text-[#ffe596] hover:bg-[#944d25] transition-colors cursor-pointer leading-tight flex flex-col sm:flex-row sm:items-center sm:justify-center sm:gap-1 items-center justify-center`}
         >
           <span>Arquivos</span>
-          <span
-            className={`${
-              isLandscapeMobile ? 'block text-[9px]' : 'block sm:inline sm:ml-1 text-[9px] sm:text-[11px]'
-            } font-mono-num text-[#ffd859]`}
-          >
+          <span className="text-[9px] sm:text-[10px] font-mono-num text-[#ffd859]">
             ({totalScrollsCollected}/21)
           </span>
         </button>

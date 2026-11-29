@@ -4,8 +4,21 @@ import {
   type ActBackgroundConfig,
   type ParallaxLayerSpec,
 } from './backgrounds';
+import { drawThemedBoss, drawThemedBossProjectile } from './bossRenderer';
+import {
+  drawToonCloud,
+  drawToonEnemy,
+  drawToonExitGate,
+  drawToonHeart,
+  drawToonParticle,
+  drawToonPlatform,
+  drawToonPlayer,
+  drawToonScroll,
+  drawToonSparkle,
+  drawToonTree,
+  drawToonWeaponPickup,
+} from './toonSprites';
 import type {
-  BossArchetype,
   BossState,
   CampfireNode,
   Enemy,
@@ -18,7 +31,6 @@ import type {
   Projectile,
   ScrollPickup,
   StageDefinition,
-  WeaponId,
   WeaponPickup,
 } from './types';
 
@@ -101,55 +113,6 @@ function drawBandedSky(ctx: CanvasRenderingContext2D, w: number, h: number, band
   }
 }
 
-function drawPixelCloud(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  mainCol: string,
-  shadeCol: string
-): void {
-  const cx = px(x);
-  const cy = px(y);
-  ctx.fillStyle = shadeCol;
-  ctx.fillRect(cx + 4, cy + 12, 64, 10);
-  ctx.fillRect(cx + 12, cy + 16, 48, 8);
-  ctx.fillStyle = mainCol;
-  ctx.fillRect(cx + 8, cy + 6, 56, 12);
-  ctx.fillRect(cx + 18, cy, 34, 10);
-  ctx.fillRect(cx + 26, cy - 4, 18, 6);
-}
-
-function drawPixelPineTree(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  bottomY: number,
-  snowy: boolean
-): void {
-  const tx = px(x);
-  const by = px(bottomY);
-  // Trunk with warm dark outline
-  drawPixelRect(ctx, tx - 6, by - 22, 12, 22, '#2d1910');
-  drawPixelRect(ctx, tx - 4, by - 20, 8, 20, '#6e4023');
-  drawPixelRect(ctx, tx - 2, by - 20, 2, 18, '#8f5832');
-
-  // 3 leafy Stardew-style pine tiers
-  const tiers = [
-    { y: -20, w: 46, h: 16 },
-    { y: -34, w: 38, h: 16 },
-    { y: -48, w: 26, h: 16 },
-    { y: -58, w: 14, h: 10 },
-  ];
-  for (const t of tiers) {
-    drawPixelRect(ctx, tx - t.w * 0.5 - 2, by + t.y - t.h, t.w + 4, t.h + 2, '#1b2b20');
-    drawPixelRect(ctx, tx - t.w * 0.5, by + t.y - t.h + 2, t.w, t.h - 2, snowy ? '#325a52' : '#2f6938');
-    drawPixelRect(ctx, tx - t.w * 0.5 + 4, by + t.y - t.h + 2, t.w - 10, 6, snowy ? '#4a7c70' : '#4a8f45');
-    if (snowy) {
-      drawPixelRect(ctx, tx - t.w * 0.5 + 2, by + t.y - t.h, t.w - 4, 6, '#ebf4fc');
-      drawPixelRect(ctx, tx - t.w * 0.5 + 6, by + t.y - t.h + 4, t.w - 12, 2, '#c5dcf0');
-    }
-  }
-}
-
 function findShadowY(x: number, bottomY: number, platforms: Platform[]): number | null {
   let bestY: number | null = null;
   for (const p of platforms) {
@@ -200,16 +163,16 @@ export function renderGameFrame(rc: RenderContext): void {
   // Mid-world environmental landmarks (lanterns, pines, furnaces, Dazibao boards, Maglev rails)
   drawWorldLandmarks(ctx, stage, time, camX, width);
 
-  // 3. Pixel-Art Platforms with 2.5D top edge & dark warm outlines
+  // 3. Minish Cap / Wind Waker Toon GBA Platforms with rich bevels, scalloped grass & wildflowers
   for (const p of rc.platforms) {
     if (p.broken) continue;
     if (p.x + p.w < camX - 120 || p.x > camX + width + 120) continue;
-    drawPlatformPixel(ctx, p, time);
+    drawToonPlatform(ctx, p, time);
   }
 
   // 4. Exit Paifang / Portal Arch
   if (!stage.hasBoss || (rc.boss && rc.boss.defeated)) {
-    drawExitGate(ctx, stage.goalX, stage.goalY, stage.id, time);
+    drawToonExitGate(ctx, stage.goalX, stage.goalY, stage.id, time);
   }
 
   // 5. Hazards
@@ -224,45 +187,45 @@ export function renderGameFrame(rc: RenderContext): void {
     drawCampfire(ctx, cf, time);
   }
 
-  // 6. Historical Scrolls, Healing Hearts & Era Weapons
+  // 6. Historical Scrolls, Ruby Hearts & Era Weapons
   for (const s of rc.scrolls) {
     if (s.collected) continue;
     if (s.x < camX - 80 || s.x > camX + width + 80) continue;
     drawContactShadow(ctx, s.x, s.y + 18, 14, rc.platforms);
-    drawScrollPickup(ctx, s, time, Boolean(rc.revealScrolls));
+    drawToonScroll(ctx, s, time, Boolean(rc.revealScrolls));
   }
   for (const ht of rc.hearts) {
     if (ht.collected) continue;
     if (ht.x < camX - 80 || ht.x > camX + width + 80) continue;
     drawContactShadow(ctx, ht.x, ht.y + 14, 10, rc.platforms);
-    drawHeartPickup(ctx, ht, time);
+    drawToonHeart(ctx, ht, time);
   }
   for (const wp of rc.weapons) {
     if (wp.collected) continue;
     if (wp.x < camX - 90 || wp.x > camX + width + 90) continue;
     drawContactShadow(ctx, wp.x, wp.y + 20, 16, rc.platforms);
-    drawWeaponPickup(ctx, wp, time);
+    drawToonWeaponPickup(ctx, wp, time);
   }
 
-  // 7. Enemies
+  // 7. Expressive Toon GBA Enemies
   for (const e of rc.enemies) {
     if (e.x + e.w < camX - 120 || e.x > camX + width + 120) continue;
     if (e.state !== 'ko') {
       drawContactShadow(ctx, e.x + e.w * 0.5, e.y + e.h, e.w * 0.45, rc.platforms);
     }
-    drawEnemy(ctx, e, stage.id, time);
+    drawToonEnemy(ctx, e, stage.id, time);
   }
 
-  // 8. Act Boss
+  // 8. Act Boss (bespoke era-themed pixel art per Act)
   if (rc.boss && (rc.boss.active || rc.boss.action === 'ko')) {
     drawContactShadow(ctx, rc.boss.x + rc.boss.w * 0.5, rc.boss.y + rc.boss.h, 52, rc.platforms);
-    drawBoss(ctx, rc.boss, time);
+    drawThemedBoss(ctx, rc.boss, time);
   }
 
-  // 9. Lin (Player) & Dash Afterimages
+  // 9. Lin (Minish Cap / Toon Link Protagonist) & Dash Afterimages
   if (!rc.player.dead || rc.player.hitFlash > 0) {
     drawContactShadow(ctx, rc.player.x + rc.player.w * 0.5, rc.player.y + rc.player.h, 16, rc.platforms);
-    drawPlayerPixel(ctx, rc.player, time, isTitleMode);
+    drawToonPlayer(ctx, rc.player, time, isTitleMode);
   }
 
   // 10. Projectiles & Floating World Texts
@@ -273,8 +236,10 @@ export function renderGameFrame(rc: RenderContext): void {
     drawFloatingText(ctx, ft);
   }
 
-  // 11. Pooled Pixel Particles
-  drawParticles(ctx, rc.particles);
+  // 11. Pooled Wind Waker Cel-Shaded Swirl & Sparkle Particles
+  for (const pt of rc.particles) {
+    drawToonParticle(ctx, pt);
+  }
 
   ctx.restore();
 
@@ -367,7 +332,14 @@ function drawParallaxLayer(
         const worldIdx = startIdx + i;
         const cx = px(worldIdx * sp - scrollX);
         const alt = (Math.abs(worldIdx) % 3) * 18;
-        drawPixelCloud(ctx, cx, baseY + alt, layer.primaryColor, layer.secondaryColor);
+        drawToonCloud(
+          ctx,
+          cx,
+          baseY + alt,
+          layer.primaryColor,
+          layer.secondaryColor,
+          layer.accentColor ?? '#fffdf2'
+        );
       }
       break;
     }
@@ -387,26 +359,26 @@ function drawParallaxLayer(
     }
 
     case 'far_hills': {
-      drawPixelHills(ctx, w, h, camX * layer.scrollSpeed, baseY, 62, layer.primaryColor, layer.secondaryColor, sp);
+      drawPixelHills(ctx, w, h, camX * layer.scrollSpeed, baseY, 62, layer.primaryColor, layer.secondaryColor, sp, layer.accentColor);
       break;
     }
 
     case 'snow_mountains_far': {
-      drawPixelSnowMountains(ctx, w, h, camX * layer.scrollSpeed, baseY, 168, layer.primaryColor, layer.secondaryColor, sp);
+      drawPixelSnowMountains(ctx, w, h, camX * layer.scrollSpeed, baseY, 168, layer.primaryColor, layer.secondaryColor, sp, layer.accentColor);
       break;
     }
 
     case 'snow_mountains_mid': {
-      drawPixelSnowMountains(ctx, w, h, camX * layer.scrollSpeed, baseY, 118, layer.primaryColor, layer.secondaryColor, sp);
+      drawPixelSnowMountains(ctx, w, h, camX * layer.scrollSpeed, baseY, 118, layer.primaryColor, layer.secondaryColor, sp, layer.accentColor);
       break;
     }
 
     case 'snow_foothills': {
       drawPixelHills(ctx, w, h, camX * layer.scrollSpeed, baseY, 54, layer.primaryColor, layer.secondaryColor, sp);
-      // Clustered Stardew snowy pine silhouettes along the mid-near ridge
+      // Clustered Minish Cap sculpted snowy pines along the mid-near ridge
       for (let pxp = -off - 40; pxp < w + 120; pxp += sp) {
-        drawPixelPineTree(ctx, pxp + 36, baseY + 6, true);
-        drawPixelPineTree(ctx, pxp + 96, baseY + 14, true);
+        drawToonTree(ctx, pxp + 36, baseY + 6, true);
+        drawToonTree(ctx, pxp + 96, baseY + 14, true);
       }
       break;
     }
@@ -498,27 +470,37 @@ function drawParallaxLayer(
     }
 
     case 'canton_water_junks': {
-      // Shimmering Pearl River surface + drifting near-shore wooden sampans/junks
+      // Wind Waker Great-Sea turquoise water bands + stylized curling foam crests + drifting wooden junks
       drawPixelRect(ctx, 0, baseY, w + 4, h - baseY + 4, layer.primaryColor);
-      drawPixelRect(ctx, 0, baseY, w + 4, 4, layer.secondaryColor);
-      drawPixelRect(ctx, 0, baseY + 44, w + 4, h - baseY, '#142740');
+      drawPixelRect(ctx, 0, baseY, w + 4, 4, '#d9f8ff');
+      drawPixelRect(ctx, 0, baseY + 4, w + 4, 4, layer.secondaryColor);
+      drawPixelRect(ctx, 0, baseY + 46, w + 4, h - baseY, '#0d4675');
+      // Wind Waker stylized seafoam wave curls
+      for (let wx = -off - 60; wx < w + 140; wx += 110) {
+        const wy = baseY + 18 + px(Math.sin(time * 2.6 + wx * 0.04) * 2);
+        drawPixelRect(ctx, wx, wy, 22, 4, '#b8f2ff');
+        drawPixelRect(ctx, wx + 18, wy - 4, 8, 4, '#ffffff');
+        drawPixelRect(ctx, wx + 48, wy + 18, 28, 4, layer.secondaryColor);
+      }
       for (let jx = -off - 90; jx < w + 160; jx += sp) {
         const bob = px(Math.sin(time * 2.1 + jx * 0.02) * 3);
         const jy = baseY + 8 + bob;
-        // Traditional wooden junk hull + ribbed bamboo sail
+        // Traditional wooden junk hull + ribbed bamboo sail + warm lantern
         drawPixelRect(ctx, jx, jy, 64, 12, '#1f130f');
-        drawPixelRect(ctx, jx + 4, jy + 2, 56, 8, '#5c3724');
+        drawPixelRect(ctx, jx + 4, jy + 2, 56, 8, '#7a4528');
+        drawPixelRect(ctx, jx + 6, jy + 2, 48, 2, '#b87644');
         drawPixelRect(ctx, jx + 28, jy - 36, 4, 38, '#3b2114');
-        drawPixelRect(ctx, jx + 12, jy - 32, 34, 24, '#7c5338');
-        drawPixelRect(ctx, jx + 14, jy - 24, 30, 2, '#3b2114');
-        drawPixelRect(ctx, jx + 14, jy - 16, 30, 2, '#3b2114');
-        drawPixelRect(ctx, jx + 52, jy - 6, 6, 8, '#ffd257');
+        drawPixelRect(ctx, jx + 12, jy - 32, 34, 24, '#c48f58');
+        drawPixelRect(ctx, jx + 14, jy - 32, 16, 22, '#e6b87a');
+        drawPixelRect(ctx, jx + 14, jy - 24, 30, 2, '#59331c');
+        drawPixelRect(ctx, jx + 14, jy - 16, 30, 2, '#59331c');
+        drawPixelRect(ctx, jx + 52, jy - 6, 6, 8, '#ffe066');
       }
       for (let r = 0; r < 11; r++) {
         const ry = baseY + 10 + r * 12;
         const rw = px(38 + ((r * 23) % 58));
         const rx = px(celX - rw * 0.5 + Math.sin(time * 2.2 + r) * 14);
-        drawPixelRect(ctx, rx, ry, rw, 4, r % 2 === 0 ? layer.accentColor ?? '#fae1a5' : '#6ea2cc');
+        drawPixelRect(ctx, rx, ry, rw, 4, r % 2 === 0 ? layer.accentColor ?? '#fff3b0' : '#7ae6ff');
       }
       break;
     }
@@ -697,11 +679,15 @@ function drawParallaxLayer(
     }
 
     case 'coastal_bay_water': {
+      // Wind Waker bright turquoise Great Sea bay with white-foam wave crests!
       drawPixelRect(ctx, 0, baseY, w + 4, h - baseY + 4, layer.primaryColor);
-      drawPixelRect(ctx, 0, baseY, w + 4, 4, layer.secondaryColor);
+      drawPixelRect(ctx, 0, baseY, w + 4, 4, '#ffffff');
+      drawPixelRect(ctx, 0, baseY + 4, w + 4, 4, layer.secondaryColor);
       for (let wx = -off - 60; wx < w + 120; wx += sp) {
-        drawPixelRect(ctx, wx + 20, baseY + 14, 52, 4, layer.secondaryColor);
-        drawPixelRect(ctx, wx + 104, baseY + 28, 38, 4, layer.accentColor ?? '#fff1b8');
+        const waveBob = px(Math.sin(time * 3 + wx * 0.03) * 2);
+        drawPixelRect(ctx, wx + 20, baseY + 14 + waveBob, 52, 4, layer.secondaryColor);
+        drawPixelRect(ctx, wx + 66, baseY + 10 + waveBob, 10, 4, '#ffffff');
+        drawPixelRect(ctx, wx + 104, baseY + 28 - waveBob, 42, 4, layer.accentColor ?? '#ffffff');
       }
       break;
     }
@@ -800,7 +786,8 @@ function drawPixelHills(
   amp: number,
   fillCol: string,
   topCol: string,
-  step: number
+  step: number,
+  rimCol?: string
 ): void {
   const startIdx = Math.floor(offset / step) - 1;
   const count = Math.ceil(w / step) + 3;
@@ -809,9 +796,13 @@ function drawPixelHills(
     const x = px(idx * step - offset);
     const peakH = px(amp * (0.45 + ((Math.abs(idx * 29) % 100) / 100) * 0.6));
     const y = px(baseY - peakH);
+    // Minish Cap rounded layered hill silhouette with crisp sunlit crest & hue-shifted base
     drawPixelRect(ctx, x - 20, y + 14, step + 40, h - y, fillCol);
-    drawPixelRect(ctx, x, y + 6, step, 12, fillCol);
-    drawPixelRect(ctx, x + 16, y, step - 32, 8, topCol);
+    drawPixelRect(ctx, x - 4, y + 6, step + 8, 12, fillCol);
+    drawPixelRect(ctx, x + 12, y, step - 24, 10, topCol);
+    if (rimCol) {
+      drawPixelRect(ctx, x + 20, y, Math.max(12, step - 48), 4, rimCol);
+    }
   }
 }
 
@@ -824,7 +815,8 @@ function drawPixelSnowMountains(
   amp: number,
   rockCol: string,
   snowCol: string,
-  step: number
+  step: number,
+  shadeCol?: string
 ): void {
   const startIdx = Math.floor(offset / step) - 1;
   const count = Math.ceil(w / step) + 3;
@@ -835,14 +827,24 @@ function drawPixelSnowMountains(
     const peakX = px(x + step * 0.5);
     const peakY = px(baseY - peakH);
 
-    // Stepped chunky pixel pyramid mountain
+    // Minish Cap / Wind Waker cel-shaded faceted mountain (bright sunlit left face + cool shaded right face)
     const layers = 14;
     for (let l = 0; l < layers; l++) {
       const frac = (l + 1) / layers;
       const lw = px(step * 1.15 * frac);
       const ly = px(peakY + frac * (h - peakY));
       const lh = Math.ceil((h - peakY) / layers / 2) * 2 + 2;
-      drawPixelRect(ctx, peakX - lw * 0.5, ly - lh, lw, lh + 2, l < 4 ? snowCol : rockCol);
+      const isSnow = l < 4;
+      drawPixelRect(ctx, peakX - lw * 0.5, ly - lh, lw, lh + 2, isSnow ? snowCol : rockCol);
+      // Cool hue-shifted cel shadow on the right facet
+      drawPixelRect(
+        ctx,
+        peakX + 2,
+        ly - lh,
+        Math.max(2, px(lw * 0.5 - 2)),
+        lh + 2,
+        isSnow ? '#bae3ff' : shadeCol ?? '#234066'
+      );
     }
   }
 }
@@ -905,7 +907,7 @@ function drawWorldLandmarks(
     ];
     for (const [tx, ty] of trees) {
       if (tx < camX - 80 || tx > camX + viewW + 80) continue;
-      drawPixelPineTree(ctx, tx, ty, true);
+      drawToonTree(ctx, tx, ty, true);
     }
 
     const anchors = [
@@ -921,7 +923,7 @@ function drawWorldLandmarks(
       drawPixelRect(ctx, ax - 12, ay - 100, 24, 8, '#edf5fc');
       const fl = px(Math.sin(time * 7 + ax) * 4);
       drawPixelRect(ctx, ax + 10, ay - 88, 28, 12, '#4a1212');
-      drawPixelRect(ctx, ax + 12, ay - 86 + fl * 0.5, 24, 8, '#d93829');
+      drawPixelRect(ctx, ax + 12, ay - 86 + fl * 0.5, 24, 8, '#e63946');
     }
 
     drawPixelCable(ctx, 840, 368, 1270, 363);
@@ -929,7 +931,7 @@ function drawWorldLandmarks(
   }
 
   if (stage.id === 3) {
-    // Act IV: Lush Stardew-style trees along rice terraces & brick blast furnaces
+    // Act IV: Lush Minish Cap rounded emerald trees along rice terraces & brick blast furnaces
     const trees = [
       [160, 500],
       [510, 455],
@@ -937,7 +939,7 @@ function drawWorldLandmarks(
     ];
     for (const [tx, ty] of trees) {
       if (tx < camX - 80 || tx > camX + viewW + 80) continue;
-      drawPixelPineTree(ctx, tx, ty, false);
+      drawToonTree(ctx, tx, ty, false);
     }
 
     const furnaces = [1180, 1550, 2140];
@@ -1057,193 +1059,6 @@ function drawPixelMaglevTrack(ctx: CanvasRenderingContext2D, x: number, y: numbe
   }
 }
 
-function drawPlatformPixel(ctx: CanvasRenderingContext2D, p: Platform, time: number): void {
-  const sag = p.sag ?? 0;
-  const x = px(p.x);
-  const y = px(p.y + sag);
-  const w = px(p.w);
-  const h = px(p.h);
-
-  if (p.kind === 'blue_ether') {
-    // Ordem Jade (Blue) crafted pixel jade-crystal bridge
-    const ttlRatio = p.ttl !== undefined && p.maxTtl ? Math.max(0.2, p.ttl / p.maxTtl) : 1;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, ttlRatio * 1.35);
-    drawPixelRect(ctx, x - 2, y - 2, w + 4, h + 4, '#0c3b52');
-    drawPixelRect(ctx, x, y, w, h, '#1d8fb8');
-    drawPixelRect(ctx, x + 2, y, w - 4, 6, '#8ce8ff');
-    // Pixel jade runes along face
-    for (let rx = x + 10; rx < x + w - 14; rx += 22) {
-      drawPixelRect(ctx, rx, y + 8, 10, 4, '#cffafe');
-    }
-    // Countdown bar
-    drawPixelRect(ctx, x + 4, y + h - 4, Math.max(2, (w - 8) * ttlRatio), 2, '#ffffff');
-    ctx.restore();
-    return;
-  }
-
-  if (p.kind === 'breakable_wall') {
-    // Ruptura Carmim (Red) fractured brick barricade
-    drawPixelRect(ctx, x, y, w, h, '#2e0d11');
-    drawPixelRect(ctx, x + 2, y + 2, w - 4, h - 4, '#6e2328');
-    // Pixel brick courses
-    for (let by = y + 14; by < y + h - 4; by += 14) {
-      drawPixelRect(ctx, x + 2, by, w - 4, 2, '#3d1216');
-    }
-    // Pulsing vermilion cracks
-    const crackCol = Math.sin(time * 7) > 0 ? '#ff6947' : '#ffd166';
-    drawPixelRect(ctx, x + 8, y + 16, 4, 16, crackCol);
-    drawPixelRect(ctx, x + 12, y + 28, 10, 4, crackCol);
-    drawPixelRect(ctx, x + 20, y + 32, 4, 24, crackCol);
-    drawPixelRect(ctx, x + 12, y + 54, 12, 4, crackCol);
-    drawPixelRect(ctx, x + 10, y + 58, 4, 28, crackCol);
-    // Crimson diamond seal
-    drawPixelRect(ctx, x + w * 0.5 - 6, y + h * 0.5 - 6, 12, 12, '#380e12');
-    drawPixelRect(ctx, x + w * 0.5 - 4, y + h * 0.5 - 4, 8, 8, '#f03e3e');
-    return;
-  }
-
-  if (p.kind === 'maglev_train') {
-    // Chunky pixel-art Maglev bullet train platform
-    drawPixelRect(ctx, x + 14, y + h, w - 28, 6, 'rgba(94, 234, 212, 0.55)');
-    drawPixelRect(ctx, x, y + 6, w, h - 6, '#1e2540');
-    drawPixelRect(ctx, x + 10, y, w - 20, h, '#1e2540');
-    drawPixelRect(ctx, x + 12, y + 2, w - 24, h - 6, '#f0f5fa');
-    drawPixelRect(ctx, x + 4, y + 8, w - 8, h - 12, '#dce8f5');
-    // Cobalt high-speed stripe
-    drawPixelRect(ctx, x + 6, y + h - 12, w - 12, 6, '#0284c7');
-    // Pixel cabin windows
-    for (let wx = x + 24; wx < x + w - 32; wx += 24) {
-      drawPixelRect(ctx, wx, y + 6, 16, 10, '#1e293b');
-      drawPixelRect(ctx, wx + 2, y + 8, 12, 4, '#67e8f9');
-    }
-    // Warm pixel headlights
-    drawPixelRect(ctx, x + 2, y + 14, 6, 6, '#fef08a');
-    drawPixelRect(ctx, x + w - 8, y + 14, 6, 6, '#fef08a');
-    return;
-  }
-
-  if (p.kind === 'rail_car') {
-    // Act II Warlord armored flatbed railcar
-    drawPixelRect(ctx, x - 2, y - 2, w + 4, h + 4, '#1c1917');
-    drawPixelRect(ctx, x, y, w, h, '#475569');
-    drawPixelRect(ctx, x, y, w, 6, '#94a3b8');
-    drawPixelRect(ctx, x + 4, y + h - 8, w - 8, 4, '#b91c1c');
-    for (let rx = x + 14; rx < x + w - 12; rx += 22) {
-      drawPixelRect(ctx, rx, y + 10, 4, 4, '#cbd5e1');
-    }
-    // Iron rail wheels
-    drawPixelCircle(ctx, x + 22, y + h + 4, 8, '#1e293b');
-    drawPixelCircle(ctx, x + w - 22, y + h + 4, 8, '#1e293b');
-    return;
-  }
-
-  if (p.kind === 'port_crane') {
-    // Act VI Shenzhen yellow/red coastal gantry crane platform
-    drawPixelRect(ctx, x - 2, y - 2, w + 4, h + 4, '#29150c');
-    drawPixelRect(ctx, x, y, w, h, '#d97706');
-    drawPixelRect(ctx, x, y, w, 6, '#fcd34d');
-    for (let cxPos = x + 10; cxPos < x + w - 12; cxPos += 24) {
-      drawPixelRect(ctx, cxPos, y + 8, 12, Math.max(4, h - 12), '#7c2d12');
-    }
-    return;
-  }
-
-  if (p.kind === 'chain_bridge') {
-    // Luding iron chain pixel bridge
-    drawPixelRect(ctx, x, y + 6, w, 4, '#2b3240');
-    drawPixelRect(ctx, x, y + 6, w, 2, '#9eb1c7');
-    for (let bx = x + 2; bx < x + w - 10; bx += 18) {
-      drawPixelRect(ctx, bx, y, 16, 14, '#2b160d');
-      drawPixelRect(ctx, bx + 2, y + 2, 12, 10, '#8f5832');
-      drawPixelRect(ctx, bx + 2, y + 2, 12, 4, '#b87a4b');
-      drawPixelRect(ctx, bx + 4, y - 2, 8, 4, '#edf5fc');
-    }
-    return;
-  }
-
-  // Stardew-style pixel-outlined solid platforms with authentic tile detail
-  const outline = '#24130d';
-  drawPixelRect(ctx, x - 2, y - 2, w + 4, h + 4, outline);
-
-  if (p.kind === 'wood_pier') {
-    drawPixelRect(ctx, x, y, w, h, '#59331d');
-    drawPixelRect(ctx, x, y, w, 12, '#8f5732');
-    drawPixelRect(ctx, x, y, w, 4, '#ba7c49');
-    // Timber plank seams & nails
-    for (let pxPos = x + 28; pxPos < x + w; pxPos += 36) {
-      drawPixelRect(ctx, pxPos, y, 2, 14, '#361d10');
-      drawPixelRect(ctx, pxPos - 6, y + 6, 2, 2, '#2b160c');
-    }
-    if (h > 42) {
-      drawPixelRect(ctx, x + 20, y + 16, 18, h - 16, '#3b2113');
-      drawPixelRect(ctx, x + 24, y + 16, 6, h - 16, '#59331d');
-      drawPixelRect(ctx, x + w - 38, y + 16, 18, h - 16, '#3b2113');
-      drawPixelRect(ctx, x + w - 34, y + 16, 6, h - 16, '#59331d');
-    }
-  } else if (p.kind === 'snow_rock') {
-    drawPixelRect(ctx, x, y, w, h, '#485c73');
-    // Pixel rock bricks
-    for (let ry = y + 18; ry < y + h - 8; ry += 22) {
-      drawPixelRect(ctx, x, ry, w, 2, '#303f52');
-      for (let rx = x + ((ry % 44 === 0) ? 18 : 36); rx < x + w - 12; rx += 42) {
-        drawPixelRect(ctx, rx, ry, 2, 22, '#303f52');
-      }
-    }
-    // Fluffy Stardew-Winter snow cap overhang
-    drawPixelRect(ctx, x, y, w, 10, '#f0f7ff');
-    drawPixelRect(ctx, x, y + 8, w, 4, '#bfd9f2');
-    for (let sx = x + 6; sx < x + w - 14; sx += 22) {
-      drawPixelRect(ctx, sx, y + 12, 12, 4, '#bfd9f2');
-    }
-  } else if (p.kind === 'rice_terrace') {
-    // Stardew Valley farm soil + lush terraced grass & tiny golden rice/wildflowers!
-    drawPixelRect(ctx, x, y, w, h, '#784c2c');
-    // Terraced earth bricks
-    for (let ry = y + 18; ry < y + h - 6; ry += 20) {
-      drawPixelRect(ctx, x, ry, w, 2, '#54321c');
-      for (let rx = x + ((ry % 40 === 0) ? 16 : 34); rx < x + w - 10; rx += 38) {
-        drawPixelRect(ctx, rx, ry, 2, 20, '#54321c');
-      }
-    }
-    // Lush Stardew pixel grass turf
-    drawPixelRect(ctx, x, y, w, 10, '#5a9938');
-    drawPixelRect(ctx, x, y, w, 4, '#88c94b');
-    for (let gx = x + 6; gx < x + w - 10; gx += 18) {
-      drawPixelRect(ctx, gx, y + 10, 10, 4, '#3d7026');
-      // Swaying pixel rice stalks & occasional tiny yellow blossoms
-      const sway = px(Math.sin(time * 2.5 + gx * 0.1) * 2);
-      drawPixelRect(ctx, gx + 4 + sway, y - 8, 2, 8, '#7cc242');
-      if (gx % 54 === 0) {
-        drawPixelRect(ctx, gx + 4 + sway, y - 10, 4, 4, '#ffd859');
-      }
-    }
-  } else if (p.kind === 'furnace_deck') {
-    drawPixelRect(ctx, x, y, w, h, '#4f3530');
-    drawPixelRect(ctx, x, y, w, 8, '#8a5d4f');
-    drawPixelRect(ctx, x, y, w, 4, '#b88369');
-    for (let fx = x + 18; fx < x + w - 26; fx += 56) {
-      drawPixelRect(ctx, fx, y + 16, 26, 8, '#261310');
-      drawPixelRect(ctx, fx + 2, y + 18, 22, 4, '#f5842c');
-    }
-  } else if (p.kind === 'plaza_stone') {
-    drawPixelRect(ctx, x, y, w, h, '#9e8b70');
-    drawPixelRect(ctx, x, y, w, 8, '#d9c8ab');
-    drawPixelRect(ctx, x, y, w, 4, '#f0e4cc');
-    for (let ry = y + 14; ry < y + h - 6; ry += 18) {
-      drawPixelRect(ctx, x, ry, w, 2, '#6b5b47');
-    }
-  } else {
-    // Stage 4 warm pixel skyway steel deck
-    drawPixelRect(ctx, x, y, w, h, '#283254');
-    drawPixelRect(ctx, x, y, w, 8, '#4e608f');
-    drawPixelRect(ctx, x, y, w, 4, '#5eead4');
-    for (let nx = x + 18; nx < x + w - 22; nx += 48) {
-      drawPixelRect(ctx, nx, y + 16, 22, 4, '#fb7185');
-    }
-  }
-}
-
 function drawHazard(ctx: CanvasRenderingContext2D, h: Hazard, time: number): void {
   if (h.kind === 'opium_smoke') {
     if (h.state === 'idle') return;
@@ -1352,149 +1167,6 @@ function drawHazard(ctx: CanvasRenderingContext2D, h: Hazard, time: number): voi
   }
 }
 
-function drawScrollPickup(
-  ctx: CanvasRenderingContext2D,
-  s: ScrollPickup,
-  time: number,
-  revealBeacon = false
-): void {
-  const bob = px(Math.sin(time * 3.2 + s.bobPhase) * 6);
-  const cx = px(s.x);
-  const cy = px(s.y + bob);
-
-  if (revealBeacon) {
-    drawPixelRect(ctx, cx - 2, 0, 4, cy - 22, 'rgba(255, 216, 89, 0.28)');
-  }
-
-  // Cozy golden pixel sparkle halo
-  drawPixelCircle(ctx, cx, cy, 24, 'rgba(255, 214, 92, 0.24)');
-  // Pixel scroll outline + parchment body
-  drawPixelRect(ctx, cx - 14, cy - 18, 28, 36, '#381c0e');
-  drawPixelRect(ctx, cx - 12, cy - 14, 24, 28, '#f7e6bf');
-  drawPixelRect(ctx, cx - 10, cy - 12, 6, 24, '#fff5db');
-  // Red lacquer rollers
-  drawPixelRect(ctx, cx - 18, cy - 20, 36, 8, '#381210');
-  drawPixelRect(ctx, cx - 16, cy - 18, 32, 4, '#c83226');
-  drawPixelRect(ctx, cx - 18, cy + 12, 36, 8, '#381210');
-  drawPixelRect(ctx, cx - 16, cy + 14, 32, 4, '#c83226');
-  // Gold end-caps & ribbon seal
-  drawPixelRect(ctx, cx - 18, cy - 18, 4, 4, '#ffd452');
-  drawPixelRect(ctx, cx + 14, cy - 18, 4, 4, '#ffd452');
-  drawPixelRect(ctx, cx - 18, cy + 14, 4, 4, '#ffd452');
-  drawPixelRect(ctx, cx + 14, cy + 14, 4, 4, '#ffd452');
-  drawPixelRect(ctx, cx - 12, cy - 2, 24, 6, '#c83226');
-  drawPixelRect(ctx, cx - 4, cy - 4, 8, 10, '#ffd452');
-}
-
-function drawHeartPickup(ctx: CanvasRenderingContext2D, h: HeartPickup, time: number): void {
-  const bob = px(Math.sin(time * 4.2 + h.bobPhase) * 5);
-  const cx = px(h.x);
-  const cy = px(h.y + bob);
-
-  // Soft rose glow halo
-  drawPixelCircle(ctx, cx, cy, 18, 'rgba(251, 113, 133, 0.25)');
-  // Crisp Stardew-style pixel heart with warm dark outline
-  drawPixelRect(ctx, cx - 10, cy - 10, 8, 4, '#3b1012');
-  drawPixelRect(ctx, cx + 2, cy - 10, 8, 4, '#3b1012');
-  drawPixelRect(ctx, cx - 12, cy - 6, 24, 10, '#3b1012');
-  drawPixelRect(ctx, cx - 10, cy + 4, 20, 4, '#3b1012');
-  drawPixelRect(ctx, cx - 6, cy + 8, 12, 4, '#3b1012');
-  drawPixelRect(ctx, cx - 2, cy + 12, 4, 4, '#3b1012');
-
-  // Inner vibrant ruby red fill
-  drawPixelRect(ctx, cx - 8, cy - 8, 6, 6, '#e03131');
-  drawPixelRect(ctx, cx + 2, cy - 8, 6, 6, '#e03131');
-  drawPixelRect(ctx, cx - 10, cy - 4, 20, 6, '#e03131');
-  drawPixelRect(ctx, cx - 8, cy + 2, 16, 4, '#c92a2a');
-  drawPixelRect(ctx, cx - 4, cy + 6, 8, 4, '#c92a2a');
-  drawPixelRect(ctx, cx - 2, cy + 10, 4, 2, '#a61e1e');
-  // Specular pixel sparkle
-  drawPixelRect(ctx, cx - 8, cy - 6, 4, 2, '#ffc9c9');
-  drawPixelRect(ctx, cx - 8, cy - 4, 2, 2, '#fff5f5');
-}
-
-function drawWeaponIconPixel(
-  ctx: CanvasRenderingContext2D,
-  weaponId: WeaponId,
-  cx: number,
-  cy: number,
-  facing: 1 | -1
-): void {
-  if (weaponId === 'dadao') {
-    drawPixelRect(ctx, cx - 14 * facing, cy + 6, 12, 6, '#381210');
-    drawPixelRect(ctx, cx - 12 * facing, cy + 8, 8, 4, '#c83226');
-    drawPixelRect(ctx, cx - 4, cy - 2, 10, 8, '#ffd452');
-    drawPixelRect(ctx, cx + 2 * facing - 6, cy - 16, 16, 20, '#2b3240');
-    drawPixelRect(ctx, cx + 4 * facing - 4, cy - 14, 12, 16, '#dbeafe');
-    drawPixelRect(ctx, cx + 6 * facing - 2, cy - 14, 6, 12, '#ffffff');
-  } else if (weaponId === 'may4_staff') {
-    // Printing press banner staff of May 4th
-    drawPixelRect(ctx, cx - 14, cy - 14, 4, 28, '#381c0e');
-    drawPixelRect(ctx, cx - 10, cy - 12, 22, 16, '#f7e6bf');
-    drawPixelRect(ctx, cx - 8, cy - 8, 18, 4, '#b82c22');
-    drawPixelRect(ctx, cx - 8, cy - 2, 14, 4, '#3b1f10');
-  } else if (weaponId === 'long_march_spear') {
-    drawPixelRect(ctx, cx - 20, cy + 2, 34, 6, '#381c0e');
-    drawPixelRect(ctx, cx - 18, cy + 4, 30, 2, '#a66737');
-    drawPixelRect(ctx, cx + 6, cy - 2, 8, 12, '#dc2626');
-    drawPixelRect(ctx, cx + 12, cy - 4, 12, 10, '#1e293b');
-    drawPixelRect(ctx, cx + 14, cy - 2, 10, 6, '#e2e8f0');
-  } else if (weaponId === 'furnace_hammer') {
-    drawPixelRect(ctx, cx - 12, cy + 2, 20, 6, '#381c0e');
-    drawPixelRect(ctx, cx - 10, cy + 4, 16, 2, '#9c5b2e');
-    drawPixelRect(ctx, cx + 2, cy - 14, 18, 22, '#24130d');
-    drawPixelRect(ctx, cx + 4, cy - 12, 14, 18, '#57534e');
-    drawPixelRect(ctx, cx + 14, cy - 12, 4, 18, '#fb923c');
-    drawPixelRect(ctx, cx + 16, cy - 8, 2, 10, '#fef08a');
-  } else if (weaponId === 'archive_codex') {
-    // Illuminated Archivist Codex book
-    drawPixelRect(ctx, cx - 12, cy - 12, 24, 24, '#3b1c0e');
-    drawPixelRect(ctx, cx - 10, cy - 10, 20, 20, '#0f766e');
-    drawPixelRect(ctx, cx - 6, cy - 6, 12, 12, '#fef08a');
-    drawPixelRect(ctx, cx - 2, cy - 10, 4, 20, '#ffd452');
-  } else if (weaponId === 'sez_wrench') {
-    // Shenzhen Engineering Electric Wrench
-    drawPixelRect(ctx, cx - 14, cy - 4, 26, 8, '#1e293b');
-    drawPixelRect(ctx, cx - 12, cy - 2, 22, 4, '#38bdf8');
-    drawPixelRect(ctx, cx + 6, cy - 10, 10, 20, '#fbbf24');
-    drawPixelRect(ctx, cx + 10, cy - 4, 6, 8, '#1e293b');
-  } else {
-    // Photonic Emitter 2035
-    drawPixelRect(ctx, cx - 14, cy - 6, 28, 12, '#172554');
-    drawPixelRect(ctx, cx - 12, cy - 4, 24, 8, '#0f766e');
-    drawPixelRect(ctx, cx - 6, cy - 8, 12, 16, '#ffd452');
-    drawPixelRect(ctx, cx - 2, cy - 4, 12, 8, '#5eead4');
-    drawPixelRect(ctx, cx + 4, cy - 2, 6, 4, '#ffffff');
-  }
-}
-
-function drawWeaponPickup(ctx: CanvasRenderingContext2D, wp: WeaponPickup, time: number): void {
-  const bob = px(Math.sin(time * 3.4 + wp.bobPhase) * 5);
-  const cx = px(wp.x);
-  const cy = px(wp.y + bob);
-
-  const glowMap: Record<WeaponId, string> = {
-    dadao: 'rgba(245, 158, 11, 0.28)',
-    may4_staff: 'rgba(234, 179, 8, 0.28)',
-    long_march_spear: 'rgba(239, 68, 68, 0.28)',
-    furnace_hammer: 'rgba(251, 146, 60, 0.30)',
-    archive_codex: 'rgba(45, 212, 191, 0.30)',
-    sez_wrench: 'rgba(56, 189, 248, 0.30)',
-    shenzhen_emitter: 'rgba(94, 234, 212, 0.32)',
-  };
-  drawPixelCircle(ctx, cx, cy, 26, glowMap[wp.weaponId]);
-
-  drawPixelRect(ctx, cx - 22, cy - 22, 44, 44, '#381c0e');
-  drawPixelRect(ctx, cx - 20, cy - 20, 40, 40, '#c97d3b');
-  drawPixelRect(ctx, cx - 16, cy - 16, 32, 32, '#2d1a14');
-  drawPixelRect(ctx, cx - 20, cy - 20, 4, 4, '#ffd859');
-  drawPixelRect(ctx, cx + 16, cy - 20, 4, 4, '#ffd859');
-  drawPixelRect(ctx, cx - 20, cy + 16, 4, 4, '#ffd859');
-  drawPixelRect(ctx, cx + 16, cy + 16, 4, 4, '#ffd859');
-
-  drawWeaponIconPixel(ctx, wp.weaponId, cx, cy, 1);
-}
-
 function drawFloatingText(ctx: CanvasRenderingContext2D, ft: FloatingText): void {
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
@@ -1509,292 +1181,7 @@ function drawFloatingText(ctx: CanvasRenderingContext2D, ft: FloatingText): void
   ctx.restore();
 }
 
-function drawExitGate(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  stageId: number,
-  time: number
-): void {
-  const gx = px(x);
-  const gy = px(y);
-  const pillarCol = stageId >= 5 ? '#0284c7' : '#b82920';
-  const roofCol = stageId >= 5 ? '#5eead4' : '#e6a235';
-
-  // Glowing golden exit portal
-  const pulse = Math.sin(time * 5) > 0 ? '#ffe885' : '#ffba42';
-  drawPixelRect(ctx, gx + 10, gy + 8, 38, 72, 'rgba(255, 194, 71, 0.38)');
-  drawPixelRect(ctx, gx + 18, gy + 16, 22, 56, pulse);
-
-  // Carved Paifang pixel pillars
-  drawPixelRect(ctx, gx, gy, 12, 80, '#2e120e');
-  drawPixelRect(ctx, gx + 2, gy + 2, 8, 76, pillarCol);
-  drawPixelRect(ctx, gx + 46, gy, 12, 80, '#2e120e');
-  drawPixelRect(ctx, gx + 48, gy + 2, 8, 76, pillarCol);
-
-  // Stepped pixel pagoda arch roof
-  drawPixelRect(ctx, gx - 14, gy - 4, 86, 12, '#2e120e');
-  drawPixelRect(ctx, gx - 12, gy - 2, 82, 8, roofCol);
-  drawPixelRect(ctx, gx - 4, gy - 12, 66, 10, '#2e120e');
-  drawPixelRect(ctx, gx - 2, gy - 10, 62, 6, '#f5c249');
-}
-
-function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, stageId: number, time: number): void {
-  ctx.save();
-  const ex = px(e.x);
-  const ey = px(e.y);
-  const cx = px(e.x + e.w * 0.5);
-
-  if (e.state === 'ko') {
-    ctx.globalAlpha = Math.max(0, e.koTimer / 0.42);
-  }
-  const flash = e.hitFlash > 0;
-
-  if (e.archetype === 'naval_cannon') {
-    drawPixelRect(ctx, ex + 4, ey + 14, e.w - 8, 18, '#231610');
-    drawPixelRect(ctx, ex + 6, ey + 16, e.w - 12, 14, flash ? '#ffffff' : '#6e4226');
-    const bx = e.facing === -1 ? ex - 6 : ex + 16;
-    drawPixelRect(ctx, bx, ey + 6, 36, 14, '#161b26');
-    drawPixelRect(ctx, bx + 2, ey + 8, 32, 10, flash ? '#ffffff' : '#434f66');
-    drawPixelRect(ctx, e.facing === -1 ? bx + 2 : bx + 28, ey + 6, 6, 14, '#e6a235');
-    drawPixelCircle(ctx, cx, ey + 28, 10, '#29150c');
-    drawPixelCircle(ctx, cx, ey + 28, 6, '#a66737');
-    if (e.state === 'telegraph') {
-      drawPixelCircle(ctx, cx + e.facing * 24, ey + 6, Math.sin(time * 36) > 0 ? 8 : 6, '#fef08a');
-    }
-  } else if (e.archetype === 'hover_orbiter') {
-    const hy = px(Math.sin(time * 4.5 + e.animPhase) * 6);
-    const col =
-      stageId === 0
-        ? '#34d399'
-        : stageId === 1
-        ? '#f59e0b'
-        : stageId === 2
-        ? '#93c5fd'
-        : stageId === 3
-        ? '#fb923c'
-        : stageId === 4
-        ? '#e879f9'
-        : '#38bdf8';
-    drawPixelCircle(ctx, cx, ey + 18 + hy, 18, '#1e1624');
-    drawPixelCircle(ctx, cx, ey + 18 + hy, 14, flash ? '#ffffff' : '#374151');
-    drawPixelCircle(ctx, cx + e.facing * 4, ey + 18 + hy, 7, e.state === 'telegraph' ? '#fef08a' : col);
-  } else if (e.archetype === 'shielded_enforcer') {
-    drawPixelRect(ctx, ex + 4, ey + 2, e.w - 8, e.h - 2, '#231410');
-    drawPixelRect(ctx, ex + 6, ey + 14, e.w - 12, e.h - 16, flash ? '#ffffff' : '#576278');
-    drawPixelRect(ctx, ex + 8, ey + 4, e.w - 16, 10, flash ? '#ffffff' : '#a82820');
-    drawPixelRect(ctx, e.facing === 1 ? ex + 20 : ex + 10, ey + 6, 8, 4, '#ffd859');
-    if (e.shielded) {
-      const sx = e.facing === 1 ? ex + e.w - 6 : ex - 8;
-      drawPixelRect(ctx, sx, ey + 4, 14, e.h - 6, '#380e12');
-      drawPixelRect(ctx, sx + 2, ey + 6, 10, e.h - 10, '#c83226');
-      drawPixelRect(ctx, sx + 4, ey + 14, 6, 16, '#ffd859');
-    }
-  } else {
-    const crouch = e.state === 'telegraph' ? 6 : 0;
-    const stride = px(Math.sin(time * 9 + e.animPhase) * 4);
-    drawPixelRect(ctx, ex + 6, ey + e.h - 12, 8, 12, '#1f1924');
-    drawPixelRect(ctx, ex + e.w - 14, ey + e.h - 12 + stride * 0.5, 8, 12, '#1f1924');
-    drawPixelRect(ctx, ex + 4, ey + 2 + crouch, e.w - 8, e.h - 12 - crouch, '#26140f');
-    drawPixelRect(ctx, ex + 6, ey + 14 + crouch, e.w - 12, e.h - 26 - crouch, flash ? '#ffffff' : stageId === 0 || stageId === 4 ? '#8c3726' : '#52627a');
-    drawPixelRect(ctx, ex + 8, ey + 4 + crouch, e.w - 16, 10, flash ? '#ffffff' : '#323a4d');
-    drawPixelRect(ctx, e.facing === 1 ? ex + 18 : ex + 10, ey + 6 + crouch, 6, 4, '#ff7575');
-    if (e.state === 'telegraph') {
-      drawPixelRect(ctx, cx - 2, ey - 22, 6, 12, '#ffd859');
-      drawPixelRect(ctx, cx - 2, ey - 8, 6, 4, '#ffd859');
-    }
-  }
-  ctx.restore();
-}
-
-const BOSS_PALETTES: Record<BossArchetype, { primary: string; trim: string; eye: string; segA: string; segB: string }> = {
-  nemesis_ironclad: { primary: '#3a4663', trim: '#d98a2b', eye: '#fbbf24', segA: '#475569', segB: '#94a3b8' },
-  warlord_train: { primary: '#57463e', trim: '#c83226', eye: '#f97316', segA: '#4b5563', segB: '#b91c1c' },
-  siege_fortress: { primary: '#334155', trim: '#93c5fd', eye: '#ef4444', segA: '#475569', segB: '#cbd5e1' },
-  steel_drought_colossus: { primary: '#7c2d12', trim: '#f59e0b', eye: '#fef08a', segA: '#9a3412', segB: '#fb923c' },
-  megaphone_monolith: { primary: '#581c87', trim: '#f43f5e', eye: '#fde047', segA: '#7e22ce', segB: '#e11d48' },
-  protectionism_wall: { primary: '#1e3a5f', trim: '#fbbf24', eye: '#38bdf8', segA: '#1d4ed8', segB: '#f59e0b' },
-  civilization_core: { primary: '#9c2222', trim: '#d98a2b', eye: '#5eead4', segA: '#b52820', segB: '#d98a2b' },
-};
-
-function drawBoss(ctx: CanvasRenderingContext2D, boss: BossState, time: number): void {
-  ctx.save();
-  if (boss.action === 'ko') {
-    ctx.globalAlpha = Math.max(0.2, boss.actionTimer / 1.5);
-  }
-  const flash = boss.hitFlash > 0;
-  const pal = BOSS_PALETTES[boss.archetype];
-
-  // Trailing articulated body segments (steam cars, ironclad hull, dragon coils, etc.)
-  for (let i = boss.segments.length - 1; i >= 0; i--) {
-    const seg = boss.segments[i];
-    const rad = Math.max(14, 26 - i * 2);
-    drawPixelCircle(ctx, seg.x, seg.y, rad + 4, '#241014');
-    drawPixelCircle(ctx, seg.x, seg.y, rad, flash ? '#ffffff' : i % 2 === 0 ? pal.segA : pal.segB);
-    drawPixelCircle(ctx, seg.x, seg.y, Math.max(6, rad * 0.35), pal.eye);
-  }
-
-  const bx = px(boss.x);
-  const by = px(boss.y);
-  const cx = px(boss.x + boss.w * 0.5);
-  const cy = px(boss.y + boss.h * 0.5);
-
-  if (boss.action === 'telegraph_dash') {
-    for (let tx = Math.min(cx, boss.targetX); tx < Math.max(cx, boss.targetX); tx += 20) {
-      drawPixelRect(ctx, tx, cy - 2, 10, 4, '#fb7185');
-    }
-  } else if (boss.action === 'telegraph_slam') {
-    drawPixelCircle(ctx, cx, cy, 62 + px(Math.sin(time * 24) * 6), 'rgba(255, 214, 92, 0.32)');
-  }
-
-  // Gravity distortion aura for Act V Megaphone Monolith
-  if (boss.archetype === 'megaphone_monolith' && (boss.gravityDistortTimer ?? 0) > 0) {
-    drawPixelCircle(ctx, cx, cy, 88 + px(Math.sin(time * 12) * 8), 'rgba(192, 38, 211, 0.22)');
-  }
-
-  // Main Boss Chassis
-  drawPixelRect(ctx, bx - 4, by + 6, boss.w + 8, boss.h - 10, '#241014');
-  drawPixelRect(ctx, bx, by + 10, boss.w, boss.h - 18, flash ? '#ffffff' : pal.primary);
-  drawPixelRect(ctx, bx + 4, by + 12, boss.w - 8, 12, pal.trim);
-
-  // Archetype Silhouette Crown (smokestacks, megaphones, imperial horns, etc.)
-  if (boss.archetype === 'nemesis_ironclad' || boss.archetype === 'warlord_train') {
-    drawPixelRect(ctx, bx + 36, by - 16, 16, 24, '#1e293b');
-    drawPixelRect(ctx, bx + 64, by - 12, 14, 20, '#1e293b');
-    drawPixelRect(ctx, bx + 38, by - 10, 12, 4, '#f59e0b');
-  } else if (boss.archetype === 'megaphone_monolith') {
-    drawPixelRect(ctx, bx - 10, by + 16, 18, 36, '#f43f5e');
-    drawPixelRect(ctx, bx + 40, by - 16, 32, 22, '#fbbf24');
-  } else {
-    drawPixelRect(ctx, bx + 54, by - 10, 14, 18, pal.trim);
-    drawPixelRect(ctx, bx + 68, by - 22, 16, 16, '#ffd452');
-  }
-
-  // Glowing core optic eye
-  drawPixelRect(ctx, bx + 16, by + 26, 26, 16, '#171c33');
-  drawPixelRect(ctx, bx + 20, by + 30, 18, 8, boss.action === 'vulnerable' ? '#5eead4' : pal.eye);
-
-  if (boss.shieldActive) {
-    drawPixelCircle(ctx, cx, cy, 74, 'rgba(239, 68, 68, 0.25)');
-    drawPixelCircle(ctx, cx, cy, 68, 'rgba(255, 212, 82, 0.14)');
-  }
-  ctx.restore();
-}
-
-function drawPlayerPixel(
-  ctx: CanvasRenderingContext2D,
-  player: PlayerState,
-  time: number,
-  isTitleMode: boolean
-): void {
-  // Tinted pixel dash afterimages
-  for (const ghost of player.afterimages) {
-    ctx.save();
-    ctx.globalAlpha = ghost.alpha * 0.5;
-    drawPixelRect(
-      ctx,
-      ghost.x + 4,
-      ghost.y + 6,
-      player.w - 8,
-      player.h - 6,
-      ghost.stance === 'blue' ? '#5eead4' : '#f43f5e'
-    );
-    ctx.restore();
-  }
-
-  // Flowing chunky pixel scarf
-  if (player.scarfPoints.length > 1) {
-    const scarfCol = player.stance === 'blue' ? '#38bdf8' : '#e03e2d';
-    for (let i = 0; i < player.scarfPoints.length; i++) {
-      const pt = player.scarfPoints[i];
-      drawPixelRect(ctx, pt.x - 4, pt.y - 4, 8, 8, '#2b120e');
-      drawPixelRect(ctx, pt.x - 2, pt.y - 2, 4, 4, scarfCol);
-    }
-  }
-
-  if (!isTitleMode && player.invulnTimer > 0 && Math.floor(time * 18) % 2 === 0) {
-    return;
-  }
-
-  const cx = px(player.x + player.w * 0.5);
-  const bottomY = px(player.y + player.h);
-  const f = player.facing;
-  const flash = player.hitFlash > 0;
-  const isBlue = player.stance === 'blue';
-
-  const outline = '#24130d';
-  const tunicMain = flash ? '#ffffff' : isBlue ? '#2872a8' : '#b83227';
-  const tunicHi = flash ? '#ffffff' : isBlue ? '#56b4e9' : '#e35d42';
-  const sashCol = flash ? '#ffffff' : isBlue ? '#99f6e4' : '#ffd452';
-  const bandCol = isBlue ? '#5eead4' : '#ff6b4a';
-
-  // Stepping boots synced to walkDist
-  const stride = player.grounded && Math.abs(player.vx) > 12 ? px(Math.sin(player.walkDist * 0.09) * 6) : 0;
-  const airLift = !player.grounded ? 4 : 0;
-
-  // Back & front boots with outline
-  drawPixelRect(ctx, cx - 10 - stride, bottomY - 14 - airLift, 10, 14, outline);
-  drawPixelRect(ctx, cx - 8 - stride, bottomY - 12 - airLift, 6, 10, '#4a3022');
-  drawPixelRect(ctx, cx + 2 + stride, bottomY - 14, 10, 14, outline);
-  drawPixelRect(ctx, cx + 4 + stride, bottomY - 12, 6, 10, '#5e3c29');
-
-  // Martial tunic body (Stardew-proportioned chunky pixel art!)
-  drawPixelRect(ctx, cx - 12, bottomY - 34, 24, 22, outline);
-  drawPixelRect(ctx, cx - 10, bottomY - 32, 20, 18, tunicMain);
-  drawPixelRect(ctx, cx - 8, bottomY - 32, 8, 14, tunicHi);
-  // Belt / sash
-  drawPixelRect(ctx, cx - 10, bottomY - 20, 20, 4, sashCol);
-
-  // Expressive Stardew-style pixel head & hair
-  drawPixelRect(ctx, cx - 10, bottomY - 50, 20, 18, outline);
-  drawPixelRect(ctx, cx - 8, bottomY - 46, 16, 12, flash ? '#ffffff' : '#f7d2b0');
-  // Cheek warmth
-  drawPixelRect(ctx, cx + (f === 1 ? 2 : -6), bottomY - 38, 4, 2, '#f0a689');
-  // Hair cap & bangs
-  drawPixelRect(ctx, cx - 10, bottomY - 50, 20, 6, '#261b26');
-  drawPixelRect(ctx, cx - 10, bottomY - 46, 4, 8, '#261b26');
-  drawPixelRect(ctx, cx + 6, bottomY - 46, 4, 6, '#261b26');
-  // Stance Headband (Ordem Jade / Ruptura Carmim)
-  drawPixelRect(ctx, cx - 8, bottomY - 46, 16, 4, bandCol);
-  // Crisp pixel eye
-  drawPixelRect(ctx, cx + (f === 1 ? 2 : -6), bottomY - 42, 4, 4, '#1b141a');
-
-  // Equipped Historical Weapon swing/thrust visual OR Red Stance Breaker Slash Arc
-  if (player.weapon && player.weaponAnimTimer > 0) {
-    const ax = cx + f * 26;
-    if (player.weapon === 'dadao') {
-      drawPixelRect(ctx, ax - 8, bottomY - 46, 16, 42, '#f59e0b');
-      drawPixelRect(ctx, ax - 4 + f * 6, bottomY - 42, 10, 34, '#fef08a');
-    } else if (player.weapon === 'may4_staff') {
-      drawPixelRect(ctx, ax - 6, bottomY - 46, 14, 38, '#f7e6bf');
-      drawPixelRect(ctx, ax - 2, bottomY - 40, 8, 10, '#b82c22');
-    } else if (player.weapon === 'long_march_spear') {
-      const sx = f === 1 ? cx + 8 : cx - 64;
-      drawPixelRect(ctx, sx, bottomY - 28, 56, 8, '#381c0e');
-      drawPixelRect(ctx, sx + (f === 1 ? 36 : 4), bottomY - 30, 16, 12, '#dc2626');
-      drawPixelRect(ctx, sx + (f === 1 ? 46 : 0), bottomY - 28, 14, 8, '#f8fafc');
-    } else if (player.weapon === 'furnace_hammer') {
-      drawPixelRect(ctx, ax - 10, bottomY - 36, 22, 28, '#29150c');
-      drawPixelRect(ctx, ax - 8, bottomY - 34, 18, 24, '#fb923c');
-      drawPixelRect(ctx, ax - 4, bottomY - 28, 10, 14, '#fef08a');
-    } else if (player.weapon === 'archive_codex') {
-      drawPixelCircle(ctx, ax, bottomY - 26, 16, 'rgba(45, 212, 191, 0.45)');
-      drawPixelRect(ctx, ax - 8, bottomY - 34, 16, 16, '#fef08a');
-    } else if (player.weapon === 'sez_wrench') {
-      drawPixelRect(ctx, ax - 8, bottomY - 32, 20, 14, '#38bdf8');
-      drawPixelRect(ctx, ax - 4, bottomY - 28, 12, 6, '#fde047');
-    } else {
-      drawPixelRect(ctx, ax - 6, bottomY - 32, 16, 16, '#ffd452');
-      drawPixelRect(ctx, ax - 2 + f * 6, bottomY - 28, 14, 8, '#5eead4');
-    }
-  } else if (!isBlue && (player.attackTimer > 0 || player.dashTimer > 0)) {
-    const ax = cx + f * 20;
-    drawPixelRect(ctx, ax - 4, bottomY - 40, 8, 34, '#ef4444');
-    drawPixelRect(ctx, ax - 2 + f * 4, bottomY - 34, 6, 22, '#fef08a');
-  }
-}
-
-function drawProjectile(ctx: CanvasRenderingContext2D, pr: Projectile, _time: number): void {
+function drawProjectile(ctx: CanvasRenderingContext2D, pr: Projectile, time: number): void {
   const x = px(pr.x);
   const y = px(pr.y);
   if (pr.kind === 'cannonball') {
@@ -1829,11 +1216,11 @@ function drawProjectile(ctx: CanvasRenderingContext2D, pr: Projectile, _time: nu
     drawPixelRect(ctx, x - 22, y - 6, 44, 12, '#0f766e');
     drawPixelRect(ctx, x - 18, y - 4, 36, 8, '#5eead4');
     drawPixelRect(ctx, x - 12, y - 2, 24, 4, '#ffffff');
+  } else if (pr.kind === 'boss_orb' || pr.kind === 'boss_beam') {
+    drawThemedBossProjectile(ctx, pr, time);
   } else {
     const col =
-      pr.kind === 'boss_orb' || pr.kind === 'boss_beam'
-        ? '#f43f5e'
-        : pr.kind === 'snow_shard'
+      pr.kind === 'snow_shard'
         ? '#93c5fd'
         : pr.kind === 'opium_orb'
         ? '#a855f7'
@@ -1841,21 +1228,6 @@ function drawProjectile(ctx: CanvasRenderingContext2D, pr: Projectile, _time: nu
     drawPixelCircle(ctx, x, y, pr.radius + 2, '#1e1624');
     drawPixelCircle(ctx, x, y, pr.radius, col);
     drawPixelRect(ctx, x - 2, y - 2, 4, 4, '#ffffff');
-  }
-}
-
-function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle[]): void {
-  for (const pt of particles) {
-    if (!pt.active) continue;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, pt.alpha);
-    const sz = Math.max(2, px(pt.size));
-    if (pt.kind === 'ring') {
-      drawPixelCircle(ctx, pt.x, pt.y, Math.min(28, pt.size), pt.color);
-    } else {
-      drawPixelRect(ctx, pt.x - sz * 0.5, pt.y - sz * 0.5, sz, sz, pt.color);
-    }
-    ctx.restore();
   }
 }
 
@@ -1870,32 +1242,46 @@ function drawForegroundAtmosphere(
   isTitleMode: boolean
 ): void {
   if (stage.id === 2) {
-    // Act III: Sichuan falling pixel snowflakes
+    // Act III: Crisp Minish snow crystal flurries & Wind Waker wind-ribbons
     for (let i = 0; i < 34; i++) {
       const sx = px((((i * 97 - time * 72 - camX * 0.65) % (w + 40)) + (w + 40)) % (w + 40) - 20);
       const sy = px((((i * 53 + time * 84) % (h + 20)) + (h + 20)) % (h + 20) - 10);
-      drawPixelRect(ctx, sx, sy, i % 3 === 0 ? 4 : 2, i % 3 === 0 ? 4 : 2, '#ffffff');
+      if (i % 7 === 0) {
+        drawToonSparkle(ctx, sx, sy, 3, '#e0f7ff');
+      } else {
+        drawPixelRect(ctx, sx, sy, i % 3 === 0 ? 4 : 2, i % 3 === 0 ? 4 : 2, '#ffffff');
+      }
     }
   } else if (stage.id === 3) {
-    // Act IV: Warm furnace embers
-    for (let i = 0; i < 20; i++) {
+    // Act IV: Sunlit golden Minish pollen & warm forge embers
+    for (let i = 0; i < 22; i++) {
       const sx = px((((i * 131 + Math.sin(time + i) * 28 - camX * 0.55) % (w + 40)) + (w + 40)) % (w + 40) - 20);
       const sy = px(h - (((i * 71 + time * 48) % (h + 20))));
-      drawPixelRect(ctx, sx, sy, 4, 4, i % 2 === 0 ? '#ff9f43' : '#ffd859');
+      if (i % 5 === 0) {
+        drawToonSparkle(ctx, sx, sy, 4, '#ffe066');
+      } else {
+        drawPixelRect(ctx, sx, sy, 4, 4, i % 2 === 0 ? '#ff9f43' : '#fff099');
+      }
     }
   } else if (stage.id === 4) {
     // Act V: Blowing torn Dazibao papers
     for (let i = 0; i < 14; i++) {
       const sx = px((((i * 143 - time * 95 - camX * 0.55) % (w + 40)) + (w + 40)) % (w + 40) - 20);
       const sy = px(80 + ((i * 67 + Math.sin(time * 2 + i) * 34) % (h - 140)));
-      drawPixelRect(ctx, sx, sy, 8, 6, i % 2 === 0 ? '#f7e6bf' : '#fca5a5');
+      drawPixelRect(ctx, sx, sy, 8, 6, i % 2 === 0 ? '#fff2cc' : '#ff8a8a');
     }
-  } else if (stage.id === 0) {
-    // Act I: Soft golden lantern motes drifting over Canton harbor
-    for (let i = 0; i < 14; i++) {
+  } else if (stage.id === 0 || stage.id === 5 || stage.id === 6) {
+    // Acts I, VI, VII: Twinkling Minish Cap 4-point starlight & golden lantern fireflies!
+    const count = stage.id === 6 ? 18 : 14;
+    const sparkleCol = stage.id === 6 ? '#70f5e0' : stage.id === 5 ? '#ffffff' : '#ffe066';
+    for (let i = 0; i < count; i++) {
       const sx = px((((i * 149 + Math.sin(time * 0.8 + i) * 32 - camX * 0.5) % (w + 40)) + (w + 40)) % (w + 40) - 20);
-      const sy = px(180 + ((i * 61 + Math.cos(time + i) * 24) % 340));
-      drawPixelRect(ctx, sx, sy, 4, 4, 'rgba(255, 224, 130, 0.65)');
+      const sy = px(150 + ((i * 61 + Math.cos(time + i) * 24) % 360));
+      if (i % 3 === 0 && Math.sin(time * 4 + i) > 0) {
+        drawToonSparkle(ctx, sx, sy, 4, sparkleCol);
+      } else {
+        drawPixelRect(ctx, sx, sy, 4, 4, sparkleCol);
+      }
     }
   }
 

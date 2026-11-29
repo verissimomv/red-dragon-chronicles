@@ -6,6 +6,7 @@ export type GamePhase =
   | 'scroll'
   | 'crossroads'
   | 'stage_clear'
+  | 'ending'
   | 'victory'
   | 'gameover';
 
@@ -315,6 +316,7 @@ export interface Projectile {
   maxLife: number;
   piercing?: boolean;
   breaker?: boolean;
+  bossArchetype?: BossArchetype;
 }
 
 export interface HistoricalScrollData {
@@ -418,11 +420,15 @@ export interface Particle {
   vy: number;
   size: number;
   color: string;
+  secondaryColor?: string;
+  outlineColor?: string;
   alpha: number;
   life: number;
   maxLife: number;
   gravity: number;
-  kind: 'spark' | 'smoke' | 'snow' | 'petal' | 'shard' | 'ring';
+  drag?: number;
+  expandRate?: number;
+  kind: 'spark' | 'smoke' | 'snow' | 'petal' | 'shard' | 'ring' | 'diamond' | 'slash';
 }
 
 export interface StageDefinition {

@@ -1,6 +1,6 @@
 import type { StageId } from './types';
 
-type MusicTrack = 'title' | 'stage0' | 'stage1' | 'stage2' | 'stage3' | 'boss';
+type MusicTrack = 'title' | 'stage0' | 'stage1' | 'stage2' | 'stage3' | 'boss' | 'ending';
 
 interface TrackSpec {
   bpm: number;
@@ -65,6 +65,15 @@ const TRACKS: Record<MusicTrack, TrackSpec> = {
     arp: [57, 64, 69, 72, 60, 67, 72, 76, 55, 62, 67, 71, 52, 59, 64, 68],
     leadWave: 'sawtooth',
     bassWave: 'square',
+  },
+  ending: {
+    // Serene pentatonic sunrise epilogue theme across China's eras
+    bpm: 82,
+    lead: [62, 0, 67, 69, 74, 0, 76, 74, 72, 0, 69, 67, 69, 0, 64, 0],
+    bass: [38, 0, 0, 45, 43, 0, 0, 43, 40, 0, 0, 43, 38, 0, 45, 0],
+    arp: [50, 57, 62, 69, 55, 62, 67, 74, 52, 59, 64, 71, 50, 57, 62, 66],
+    leadWave: 'triangle',
+    bassWave: 'triangle',
   },
 };
 
@@ -193,11 +202,13 @@ export class RetroAudioEngine {
       this.scheduleTone(midiToFreq(arpNote), 'triangle', now, stepSec * 0.42, 0.14, this.musicGain);
     }
 
-    // Crisp 64-bit percussive pulse on beats
-    if (i % 4 === 0) {
-      this.scheduleKick(now, 0.24, this.musicGain);
-    } else if (i % 4 === 2) {
-      this.scheduleNoiseHit(now, 0.055, 0.12, 2400, this.musicGain);
+    // Crisp 64-bit percussive pulse on beats (omitted on serene sunrise ending track)
+    if (this.currentTrack !== 'ending') {
+      if (i % 4 === 0) {
+        this.scheduleKick(now, 0.24, this.musicGain);
+      } else if (i % 4 === 2) {
+        this.scheduleNoiseHit(now, 0.055, 0.12, 2400, this.musicGain);
+      }
     }
 
     this.stepIdx = (this.stepIdx + 1) % 64;
