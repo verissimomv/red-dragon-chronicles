@@ -98,17 +98,44 @@ function drawPixelCircle(
   }
 }
 
+const skyDitherCache = new Map<string, CanvasPattern | null>();
+
+function getSkyDitherPattern(ctx: CanvasRenderingContext2D, color: string): CanvasPattern | null {
+  if (skyDitherCache.has(color)) {
+    return skyDitherCache.get(color) ?? null;
+  }
+  if (typeof document === 'undefined') return null;
+  const tile = document.createElement('canvas');
+  tile.width = 8;
+  tile.height = 4;
+  const tctx = tile.getContext('2d');
+  if (!tctx) return null;
+  tctx.fillStyle = color;
+  tctx.fillRect(0, 0, 4, 2);
+  tctx.fillRect(4, 2, 4, 2);
+  const pat = ctx.createPattern(tile, 'repeat');
+  skyDitherCache.set(color, pat);
+  return pat;
+}
+
 function drawBandedSky(ctx: CanvasRenderingContext2D, w: number, h: number, bands: string[]): void {
   const bandH = Math.ceil(h / bands.length / 2) * 2;
   for (let i = 0; i < bands.length; i++) {
     const y = i * bandH;
     ctx.fillStyle = bands[i];
     ctx.fillRect(0, y, w + 4, bandH + 2);
+    // Subtle classic Metal Slug / SNK ordered checkerboard dithering transition seam (1 draw call!)
     if (i > 0) {
-      ctx.save();
-      ctx.globalAlpha = 0.45;
-      ctx.fillRect(0, y - 4, w + 4, 4);
-      ctx.restore();
+      const pat = getSkyDitherPattern(ctx, bands[i]);
+      if (pat) {
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, y - 4, w + 4, 4);
+      } else {
+        ctx.save();
+        ctx.globalAlpha = 0.45;
+        ctx.fillRect(0, y - 4, w + 4, 4);
+        ctx.restore();
+      }
     }
   }
 }
@@ -1031,11 +1058,26 @@ function drawCampfire(ctx: CanvasRenderingContext2D, cf: CampfireNode, time: num
 }
 
 function drawPixelCrate(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-  drawPixelRect(ctx, x, y, 28, 28, '#2b160c');
-  drawPixelRect(ctx, x + 2, y + 2, 24, 24, '#a66737');
-  drawPixelRect(ctx, x + 4, y + 4, 20, 20, '#854d25');
-  drawPixelRect(ctx, x + 4, y + 12, 20, 4, '#5e3418');
-  drawPixelRect(ctx, x + 12, y + 4, 4, 20, '#5e3418');
+  // Metal Slug chunky timber supply crate with dark lineart, diagonal plank brace & riveted iron corner plates
+  drawPixelRect(ctx, x, y, 30, 30, '#14101f');
+  drawPixelRect(ctx, x + 2, y + 2, 26, 26, '#b8743c');
+  drawPixelRect(ctx, x + 2, y + 2, 26, 4, '#e6a868');
+  drawPixelRect(ctx, x + 4, y + 6, 22, 20, '#8f5228');
+  // Diagonal Metal Slug wood brace & plank seam
+  drawPixelRect(ctx, x + 6, y + 8, 6, 6, '#b8743c');
+  drawPixelRect(ctx, x + 12, y + 14, 6, 6, '#b8743c');
+  drawPixelRect(ctx, x + 18, y + 20, 6, 6, '#b8743c');
+  drawPixelRect(ctx, x + 4, y + 14, 22, 2, '#4d2712');
+  // Corner iron plates + rivets
+  for (const [cx, cy] of [
+    [x + 2, y + 2],
+    [x + 22, y + 2],
+    [x + 2, y + 22],
+    [x + 22, y + 22],
+  ]) {
+    drawPixelRect(ctx, cx, cy, 6, 6, '#475569');
+    drawPixelRect(ctx, cx + 2, cy + 2, 2, 2, '#ffd859');
+  }
 }
 
 function drawPixelCable(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number): void {

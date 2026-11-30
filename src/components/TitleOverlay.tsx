@@ -9,10 +9,12 @@ interface TitleOverlayProps {
   difficulty: DifficultyMode;
   bestScore: number;
   highestUnlockedStage: StageId;
+  completedStageIds: readonly StageId[];
   totalScrollsCollected: number;
   muted: boolean;
   onChangeDifficulty: (mode: DifficultyMode) => void;
   onStart: (stageId: StageId) => void;
+  onOpenMap: () => void;
   onOpenGlossary: () => void;
   onToggleMute: () => void;
 }
@@ -55,14 +57,20 @@ export function TitleOverlay({
   difficulty,
   bestScore,
   highestUnlockedStage,
+  completedStageIds,
   totalScrollsCollected,
   muted,
   onChangeDifficulty,
   onStart,
+  onOpenMap,
   onOpenGlossary,
   onToggleMute,
 }: TitleOverlayProps) {
   const [activeTab, setActiveTab] = useState<TitleTab>('mode');
+  const completedSet = new Set<StageId>(completedStageIds);
+  for (let i = 0; i < highestUnlockedStage; i++) {
+    completedSet.add(i as StageId);
+  }
   const activeProfile = getDifficultyProfile(difficulty);
   const isLandscapeMobile = layoutMode === 'mobile-landscape';
   const isPortraitMobile = layoutMode === 'mobile-portrait';
@@ -197,38 +205,60 @@ export function TitleOverlay({
 
         {/* TAB 2: 7 Historical Acts */}
         {activeTab === 'acts' && (
-          <div
-            role="tabpanel"
-            aria-label="Selecionar ato histórico"
-            className={`grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto pr-0.5 ${
-              isLandscapeMobile ? 'max-h-[180px]' : 'max-h-52'
-            }`}
-          >
-            {STAGE_META.map((st) => {
-              const locked = st.id > highestUnlockedStage;
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  disabled={locked}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onStart(st.id);
-                  }}
-                  className={`text-left px-3 py-2 border-2 transition-colors ${
-                    locked
-                      ? 'bg-[#dfd0ae] border-[#a8926d] text-[#8a7658] cursor-not-allowed'
-                      : 'bg-[#fff5dc] border-[#7a3f1d] text-[#3b1f10] hover:bg-[#ffe8b3] cursor-pointer'
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-[11px] font-mono-num font-bold text-[#9c3222]">
-                    <span>Ato {st.numberLabel}</span>
-                    <span>{locked ? 'Bloqueado' : st.years}</span>
-                  </div>
-                  <div className="text-xs sm:text-sm font-bold mt-0.5 truncate">{st.title}</div>
-                </button>
-              );
-            })}
+          <div role="tabpanel" aria-label="Selecionar ato histórico" className="space-y-2">
+            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#cfa86e]">
+              <span className="text-[11px] font-mono-num font-bold text-[#5c361d]">
+                Progresso: {completedSet.size}/7 Atos concluídos
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onOpenMap();
+                }}
+                className="sv-btn-wood px-2.5 py-1 text-[11px] font-display font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Abrir Mapa Interativo
+              </button>
+            </div>
+            <div
+              className={`grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto pr-0.5 ${
+                isLandscapeMobile ? 'max-h-[145px]' : 'max-h-44'
+              }`}
+            >
+              {STAGE_META.map((st) => {
+                const isCompleted = completedSet.has(st.id);
+                const locked = st.id > highestUnlockedStage && !isCompleted;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    disabled={locked}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onStart(st.id);
+                    }}
+                    className={`text-left px-3 py-2 border-2 transition-colors ${
+                      locked
+                        ? 'bg-[#dfd0ae] border-[#a8926d] text-[#8a7658] cursor-not-allowed'
+                        : isCompleted
+                        ? 'bg-[#e5f5ec] border-[#1f6b47] text-[#22392d] hover:bg-[#d2eedf] cursor-pointer'
+                        : 'bg-[#fff5dc] border-[#7a3f1d] text-[#3b1f10] hover:bg-[#ffe8b3] cursor-pointer'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-mono-num font-bold">
+                      <span className={isCompleted ? 'text-[#1b6340]' : 'text-[#9c3222]'}>
+                        Ato {st.numberLabel}
+                      </span>
+                      <span className={isCompleted ? 'text-[#1b6340]' : 'text-[#9c3222]'}>
+                        {locked ? 'Bloqueado' : isCompleted ? 'Concluído · Rejogar' : st.years}
+                      </span>
+                    </div>
+                    <div className="text-xs sm:text-sm font-bold mt-0.5 truncate">{st.title}</div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -345,6 +375,38 @@ export function TitleOverlay({
     </div>
   );
 
+  const mapButton = (
+    <button
+      type="button"
+      data-testid="open-historical-map"
+      onClick={(e) => {
+        e.currentTarget.blur();
+        onOpenMap();
+      }}
+      aria-label="Abrir mapa histórico"
+      className="sv-btn-wood inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd859]"
+    >
+      <svg
+        viewBox="0 0 16 16"
+        className="w-4 h-4 shrink-0"
+        shapeRendering="crispEdges"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <rect x="1" y="3" width="4" height="10" fill="#8c481e" />
+        <rect x="6" y="2" width="4" height="10" fill="#a85a24" />
+        <rect x="11" y="3" width="4" height="10" fill="#8c481e" />
+        <rect x="2" y="4" width="2" height="8" fill="#f7e7c1" />
+        <rect x="7" y="3" width="2" height="8" fill="#ffe596" />
+        <rect x="12" y="4" width="2" height="8" fill="#f7e7c1" />
+        <rect x="3" y="8" width="2" height="2" fill="#1b7a4f" />
+        <rect x="7" y="6" width="2" height="2" fill="#c83226" />
+        <rect x="12" y="5" width="2" height="2" fill="#c83226" />
+      </svg>
+      <span>Mapa Histórico ({completedSet.size}/7)</span>
+    </button>
+  );
+
   const audioButton = (
     <button
       type="button"
@@ -446,14 +508,20 @@ export function TitleOverlay({
           <div className="w-[43%] shrink-0 flex flex-col">
             {signboard}
             {launchCluster}
-            <div className="mt-2">{audioButton}</div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {mapButton}
+              {audioButton}
+            </div>
           </div>
           <div className="flex-1 min-w-0">{tabbedHub}</div>
         </div>
       ) : (
         <>
-          {/* Top Bar: Audio Button */}
-          <div className="flex justify-end pointer-events-auto shrink-0">{audioButton}</div>
+          {/* Top Bar: Historical Map & Audio Buttons */}
+          <div className="flex flex-wrap justify-end items-center gap-2 pointer-events-auto shrink-0">
+            {mapButton}
+            {audioButton}
+          </div>
 
           {/* Main Organized Title Hub */}
           <div className="w-full max-w-xl my-auto py-2 pointer-events-auto">

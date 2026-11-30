@@ -1,6 +1,13 @@
 import { RetroAudioEngine } from './audio';
 import { getActBackground, type ActBackgroundConfig } from './backgrounds';
 import { getBossTheme } from './bossThemes';
+import {
+  createCombatImpactBurst,
+  createLandingImpactBurst,
+  createStanceSwitchBurst,
+  getPlayerPivotPoint,
+  type ImpactParticleSpec,
+} from './impactParticles';
 import { buildStage } from './levels';
 import {
   HISTORICAL_CROSSROADS,
@@ -50,13 +57,15 @@ import type {
   ScrollPickup,
   StageDefinition,
   StageId,
+  Stance,
   WeaponId,
   WeaponPickup,
 } from './types';
 
-const PARTICLE_POOL_SIZE = 240;
+const PARTICLE_POOL_SIZE = 340;
 const BEST_SCORE_KEY = 'rdc_1839_2035_best_score';
 const UNLOCKED_STAGE_KEY = 'rdc_1839_2035_unlocked_stage';
+const COMPLETED_STAGES_KEY = 'rdc_1839_2035_completed_stages';
 const COLLECTED_SCROLLS_KEY = 'rdc_1839_2035_scrolls';
 const DIFFICULTY_KEY = 'rdc_1839_2035_difficulty';
 
@@ -106,6 +115,8 @@ export class RedDragonEngine {
   private score = 0;
   private bestScore = 0;
   private highestUnlockedStage: StageId = 0;
+  private completedStageIds = new Set<StageId>();
+  private overlayPaused = false;
   private damageTakenInStage = 0;
   private totalScrollsAcrossRun = 0;
   private collectedScrollIds = new Set<string>();
@@ -174,6 +185,21 @@ export class RedDragonEngine {
       if (savedStage >= 0 && savedStage <= 6) {
         this.highestUnlockedStage = savedStage as StageId;
       }
+      const savedCompleted = window.localStorage.getItem(COMPLETED_STAGES_KEY);
+      if (savedCompleted) {
+        const parsed = JSON.parse(savedCompleted);
+        if (Array.isArray(parsed)) {
+          for (const rawId of parsed) {
+            const num = Number(rawId);
+            if (Number.isInteger(num) && num >= 0 && num <= 6) {
+              this.completedStageIds.add(num as StageId);
+            }
+          }
+        }
+      }
+      for (let id = 0; id < this.highestUnlockedStage; id++) {
+        this.completedStageIds.add(id as StageId);
+      }
       const savedScrolls = window.localStorage.getItem(COLLECTED_SCROLLS_KEY);
       if (savedScrolls) {
         const parsed = JSON.parse(savedScrolls);
@@ -197,6 +223,10 @@ export class RedDragonEngine {
     try {
       window.localStorage.setItem(BEST_SCORE_KEY, String(this.bestScore));
       window.localStorage.setItem(UNLOCKED_STAGE_KEY, String(this.highestUnlockedStage));
+      window.localStorage.setItem(
+        COMPLETED_STAGES_KEY,
+        JSON.stringify([...this.completedStageIds].sort((a, b) => a - b))
+      );
       window.localStorage.setItem(COLLECTED_SCROLLS_KEY, JSON.stringify([...this.collectedScrollIds]));
       window.localStorage.setItem(DIFFICULTY_KEY, this.difficulty);
     } catch {
@@ -400,6 +430,18 @@ export class RedDragonEngine {
     }
     this.audio.setPaused(false);
     this.emitHud(true);
+  }
+
+  public replayStage(stageId: StageId): void {
+    this.overlayPaused = false;
+    this.startGame(stageId, false, true);
+  }
+
+  public setOverlayPaused(paused: boolean): void {
+    this.overlayPaused = paused;
+    if (paused) {
+      this.clearInputs();
+    }
   }
 
   public openCutscene(id: CutsceneId, onDone?: () => void): void {
@@ -802,6 +844,37 @@ export class RedDragonEngine {
     return snap;
   }
 
+  private emitStanceSwitchEffect(nextStance: Stance): void {
+    const pivot = getPlayerPivotPoint(this.player);
+    this.emitImpactSpecs(createStanceSwitchBurst(pivot.x, pivot.y, nextStance));
+  }
+
+  private emitImpactSpecs(specs: ImpactParticleSpec[]): void {
+    for (const s of specs) {
+      const pt = this.particles[this.particleCursor];
+      this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
+      pt.active = true;
+      pt.x = s.x;
+      pt.y = s.y;
+      pt.vx = s.vx;
+      pt.vy = s.vy;
+      pt.size = s.size;
+      pt.color = s.color;
+      pt.secondaryColor = s.secondaryColor;
+      pt.outlineColor = s.outlineColor;
+      pt.alpha = 1;
+      pt.maxLife = s.maxLife;
+      pt.life = s.maxLife;
+      pt.gravity = s.gravity;
+      pt.drag = s.drag ?? 0;
+      pt.expandRate = s.expandRate ?? 130;
+      pt.stanceTag = s.stanceTag;
+      pt.pivotLocked = s.pivotLocked;
+      pt.pivotOffsetY = s.pivotOffsetY;
+      pt.kind = s.kind;
+    }
+  }
+
   private spawnParticles(
     x: number,
     y: number,
@@ -822,17 +895,25 @@ export class RedDragonEngine {
       pt.y = y;
       pt.vx = Math.cos(angle) * speed;
       pt.vy = Math.sin(angle) * speed - 40;
-      pt.size = kind === 'smoke' ? 8 + Math.random() * 10 : kind === 'ring' ? 14 : 3 + Math.random() * 4;
+      pt.size = kind === 'smoke' ? 8 + Math.random() * 8 : kind === 'ring' ? 12 : 3 + Math.random() * 4;
       pt.color = color;
+      pt.secondaryColor = undefined;
+      pt.outlineColor = undefined;
       pt.alpha = 1;
-      pt.maxLife = kind === 'smoke' ? 0.65 : kind === 'ring' ? 0.25 : 0.32 + Math.random() * 0.28;
+      pt.maxLife = kind === 'smoke' ? 0.52 : kind === 'ring' ? 0.25 : 0.32 + Math.random() * 0.24;
       pt.life = pt.maxLife;
       pt.gravity = gravity;
+      pt.drag = kind === 'smoke' ? 3.2 : 0;
+      pt.expandRate = 135;
+      pt.stanceTag = undefined;
+      pt.pivotLocked = undefined;
+      pt.pivotOffsetY = undefined;
       pt.kind = kind;
     }
   }
 
   private updateParticles(dt: number): void {
+    const pivot = getPlayerPivotPoint(this.player);
     for (const pt of this.particles) {
       if (!pt.active) continue;
       pt.life -= dt;
@@ -840,14 +921,23 @@ export class RedDragonEngine {
         pt.active = false;
         continue;
       }
+      if (pt.pivotLocked) {
+        pt.x = pivot.x;
+        pt.y = pivot.y + (pt.pivotOffsetY ?? 0);
+      }
       if (pt.kind === 'ring') {
-        pt.size += dt * 130;
+        pt.size += dt * (pt.expandRate ?? 135);
       } else {
+        if (pt.drag && pt.drag > 0) {
+          const damp = Math.max(0, 1 - pt.drag * dt);
+          pt.vx *= damp;
+          pt.vy *= damp;
+        }
         pt.vy += pt.gravity * dt;
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
       }
-      pt.alpha = pt.life / pt.maxLife;
+      pt.alpha = Math.min(1, (pt.life / pt.maxLife) * 1.15);
     }
   }
 
@@ -865,7 +955,7 @@ export class RedDragonEngine {
       return;
     }
 
-    if (this.phase !== 'playing') {
+    if (this.phase !== 'playing' || this.overlayPaused) {
       return;
     }
 
@@ -941,17 +1031,18 @@ export class RedDragonEngine {
     );
     this.platforms = nextPlatforms;
 
-    // Handle player action audio + particles
+    // Handle player action audio + specialized pivot-locked stance-switch & impact bursts
     if (events.stanceToggled) {
-      const col = this.player.stance === 'blue' ? '#38bdf8' : '#ef4444';
-      this.spawnParticles(this.player.x + 16, this.player.y + 22, 1, col, 0, 0, 'ring', 0);
-      this.spawnParticles(this.player.x + 16, this.player.y + 22, 8, col, 70, 180, 'spark', 120);
+      this.emitStanceSwitchEffect(this.player.stance);
+      this.trauma = Math.min(1, this.trauma + 0.14);
       this.audio.playSfx(this.player.stance === 'blue' ? 'stance_blue' : 'stance_red');
       this.emitHud(true);
     }
     if (events.jumped) {
       this.audio.playSfx('jump');
-      this.spawnParticles(this.player.x + 16, this.player.y + this.player.h, 5, '#e2e8f0', 40, 120, 'smoke', 40);
+      this.emitImpactSpecs(
+        createLandingImpactBurst(this.player.x + this.player.w * 0.5, this.player.y + this.player.h, 190, 'solid')
+      );
     }
     if (events.doubleJumped) {
       this.audio.playSfx('double_jump');
@@ -961,12 +1052,31 @@ export class RedDragonEngine {
     }
     if (events.landed) {
       this.audio.playSfx('land');
-      this.spawnParticles(this.player.x + 16, this.player.y + this.player.h, 4, '#cbd5e1', 35, 95, 'smoke', 60);
+      this.emitImpactSpecs(
+        createLandingImpactBurst(
+          this.player.x + this.player.w * 0.5,
+          this.player.y + this.player.h,
+          events.landingSpeed,
+          events.landingPlatformKind
+        )
+      );
+      if (events.landingSpeed > 520) {
+        this.trauma = Math.min(1, this.trauma + 0.16);
+      }
     }
     if (events.dashed) {
       this.audio.playSfx('dash');
-      const col = this.player.stance === 'blue' ? '#38bdf8' : '#f43f5e';
-      this.spawnParticles(this.player.x + 16, this.player.y + 24, 9, col, 80, 210, 'spark', 80);
+      this.emitImpactSpecs(
+        createCombatImpactBurst(
+          this.player.x + this.player.w * 0.5,
+          this.player.y + this.player.h * 0.5,
+          'weapon_swing',
+          {
+            accentColor: this.player.stance === 'blue' ? '#38bdf8' : '#ff6b4a',
+            dir: this.player.facing,
+          }
+        )
+      );
     }
     if (events.bluePlatformCreated) {
       this.audio.playSfx('blue_platform');
@@ -992,15 +1102,13 @@ export class RedDragonEngine {
         maxLife: 0.32,
         breaker: true,
       });
-      this.spawnParticles(
-        this.player.x + 16 + this.player.facing * 20,
-        this.player.y + 22,
-        10,
-        '#fb923c',
-        90,
-        240,
-        'spark',
-        120
+      this.emitImpactSpecs(
+        createCombatImpactBurst(
+          this.player.x + this.player.w * 0.5 + this.player.facing * 18,
+          this.player.y + 22,
+          'weapon_swing',
+          { accentColor: '#ff7b29', dir: this.player.facing }
+        )
       );
     }
     if (events.wallsBroken.length > 0) {
@@ -1009,8 +1117,11 @@ export class RedDragonEngine {
       this.trauma = Math.min(1, this.trauma + 0.52);
       this.score += 150 * events.wallsBroken.length;
       for (const wall of events.wallsBroken) {
-        this.spawnParticles(wall.x + wall.w * 0.5, wall.y + wall.h * 0.5, 22, '#ef4444', 120, 340, 'shard', 620);
-        this.spawnParticles(wall.x + wall.w * 0.5, wall.y + wall.h * 0.5, 10, '#fbbf24', 80, 260, 'spark', 320);
+        this.emitImpactSpecs(
+          createCombatImpactBurst(wall.x + wall.w * 0.5, wall.y + wall.h * 0.5, 'wall_break', {
+            accentColor: '#ef4444',
+          })
+        );
       }
       this.emitHud(true);
     }
@@ -1348,7 +1459,9 @@ export class RedDragonEngine {
         w: 86,
         h: this.player.h + 24,
       };
-      this.spawnParticles(cx + f * 38, cy, 12, '#ffd859', 80, 220, 'spark', 100);
+      this.emitImpactSpecs(
+        createCombatImpactBurst(cx + f * 30, cy, 'weapon_swing', { accentColor: '#ffd859', dir: f })
+      );
 
       for (const h of this.hazards) {
         if (h.kind === 'opium_smoke' && rectsOverlap(arcRect, h)) {
@@ -1370,6 +1483,9 @@ export class RedDragonEngine {
           pr.life = 2.0;
           pr.breaker = true;
           this.hitstopTimer = 0.04;
+          this.emitImpactSpecs(
+            createCombatImpactBurst(pr.x, pr.y, 'enemy_hit', { accentColor: '#ffd859', dir: f })
+          );
           this.addFloatingText(pr.x, pr.y - 12, 'REBATIDO!', '#ffd859');
         }
       }
@@ -1382,7 +1498,14 @@ export class RedDragonEngine {
             this.audio.playSfx(res.killed ? 'enemy_ko' : 'enemy_hit');
             this.hitstopTimer = res.killed ? 0.045 : 0.025;
             this.trauma = Math.min(1, this.trauma + 0.22);
-            this.spawnParticles(e.x + e.w * 0.5, e.y + e.h * 0.5, 12, '#ffd859', 90, 240, 'spark', 320);
+            this.emitImpactSpecs(
+              createCombatImpactBurst(
+                e.x + e.w * 0.5,
+                e.y + e.h * 0.5,
+                res.killed ? 'enemy_ko' : res.shieldBroken ? 'shield_break' : 'enemy_hit',
+                { accentColor: '#ffd859', dir: f }
+              )
+            );
             if (res.killed) {
               this.score += 200;
               this.maybeDropHeartFromEnemy(e.x + e.w * 0.5, e.y + e.h * 0.5);
@@ -1714,7 +1837,17 @@ export class RedDragonEngine {
             this.audio.playSfx(res.killed ? 'enemy_ko' : 'enemy_hit');
             this.hitstopTimer = res.killed || res.shieldBroken ? 0.05 : 0.03;
             this.trauma = Math.min(1, this.trauma + (res.killed ? 0.38 : 0.2));
-            this.spawnParticles(ex, ey, res.killed ? 16 : 8, res.shieldBroken ? '#ef4444' : '#fbbf24', 90, 260, 'spark', 360);
+            this.emitImpactSpecs(
+              createCombatImpactBurst(
+                ex,
+                ey,
+                res.killed ? 'enemy_ko' : res.shieldBroken ? 'shield_break' : 'enemy_hit',
+                {
+                  accentColor: res.shieldBroken ? '#ef4444' : '#ffd43b',
+                  dir: this.player.facing,
+                }
+              )
+            );
             if (res.killed) {
               this.score += 200;
               this.maybeDropHeartFromEnemy(ex, ey);
@@ -1899,7 +2032,11 @@ export class RedDragonEngine {
             maxLife: 1.9,
           });
         }
-        this.spawnParticles(boss.x + boss.w * 0.5, 512, 18, bossTheme.particleColor, 90, 280, 'spark', 420);
+        this.emitImpactSpecs(
+          createCombatImpactBurst(boss.x + boss.w * 0.5, 512, 'boss_slam', {
+            accentColor: bossTheme.particleColor,
+          })
+        );
       }
       if (boss.actionTimer <= 0) {
         boss.action = 'hover';
@@ -1940,15 +2077,16 @@ export class RedDragonEngine {
       this.hitstopTimer = res.defeated ? 0.08 : res.shieldBroken ? 0.06 : 0.035;
       this.trauma = Math.min(1, this.trauma + (res.defeated ? 0.85 : res.shieldBroken ? 0.5 : 0.25));
       this.audio.playSfx(res.defeated ? 'victory' : res.shieldBroken ? 'wall_break' : 'enemy_hit');
-      this.spawnParticles(
-        boss.x + boss.w * 0.5,
-        boss.y + boss.h * 0.5,
-        res.defeated ? 28 : 14,
-        res.shieldBroken ? '#ef4444' : '#fbbf24',
-        120,
-        340,
-        'spark',
-        260
+      this.emitImpactSpecs(
+        createCombatImpactBurst(
+          boss.x + boss.w * 0.5,
+          boss.y + boss.h * 0.5,
+          res.shieldBroken ? 'shield_break' : 'boss_hit',
+          {
+            accentColor: res.shieldBroken ? '#ef4444' : '#ffd43b',
+            heavy: res.defeated || res.shieldBroken,
+          }
+        )
       );
       if (res.defeated) {
         this.score += 1500;
@@ -1984,7 +2122,11 @@ export class RedDragonEngine {
               this.hitstopTimer = 0.05;
               this.trauma = Math.min(1, this.trauma + 0.45);
               this.score += 150;
-              this.spawnParticles(plat.x + plat.w * 0.5, plat.y + plat.h * 0.5, 20, '#ef4444', 110, 320, 'shard', 580);
+              this.emitImpactSpecs(
+                createCombatImpactBurst(plat.x + plat.w * 0.5, plat.y + plat.h * 0.5, 'wall_break', {
+                  accentColor: '#ef4444',
+                })
+              );
               if (!pr.piercing) {
                 consumed = true;
                 break;
@@ -2008,7 +2150,17 @@ export class RedDragonEngine {
               this.audio.playSfx(res.killed ? 'enemy_ko' : 'enemy_hit');
               this.hitstopTimer = res.killed ? 0.045 : 0.025;
               this.trauma = Math.min(1, this.trauma + 0.22);
-              this.spawnParticles(e.x + e.w * 0.5, e.y + e.h * 0.5, 12, '#fbbf24', 90, 240, 'spark', 320);
+              this.emitImpactSpecs(
+                createCombatImpactBurst(
+                  e.x + e.w * 0.5,
+                  e.y + e.h * 0.5,
+                  res.killed ? 'enemy_ko' : res.shieldBroken ? 'shield_break' : 'enemy_hit',
+                  {
+                    accentColor: res.shieldBroken ? '#ef4444' : '#ffd43b',
+                    dir,
+                  }
+                )
+              );
               if (res.killed) {
                 this.score += 200;
                 this.maybeDropHeartFromEnemy(e.x + e.w * 0.5, e.y + e.h * 0.5);
@@ -2058,7 +2210,9 @@ export class RedDragonEngine {
     this.audio.playSfx('hurt');
     this.hitstopTimer = 0.055;
     this.trauma = Math.min(1, this.trauma + 0.55);
-    this.spawnParticles(this.player.x + 16, this.player.y + 22, 14, '#f87171', 90, 260, 'spark', 340);
+    this.emitImpactSpecs(
+      createCombatImpactBurst(this.player.x + this.player.w * 0.5, this.player.y + this.player.h * 0.48, 'player_hurt')
+    );
 
     if (this.player.dead) {
       this.defeatDelayTimer = 0.52;
@@ -2079,6 +2233,7 @@ export class RedDragonEngine {
     if (this.score > this.bestScore) {
       this.bestScore = this.score;
     }
+    this.completedStageIds.add(this.stageId);
     if (this.stageId < 6 && this.stageId + 1 > this.highestUnlockedStage) {
       this.highestUnlockedStage = (this.stageId + 1) as StageId;
     }
@@ -2221,6 +2376,7 @@ export class RedDragonEngine {
       elapsedTime: Math.round(this.elapsedTime),
       progressPct,
       highestUnlockedStage: this.highestUnlockedStage,
+      completedStageIds: [...this.completedStageIds].sort((a, b) => a - b),
       muted: this.audio.isMuted(),
       pickupToast: this.pickupToast,
       activeScroll: this.activeScroll,

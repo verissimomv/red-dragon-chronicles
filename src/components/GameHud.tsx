@@ -14,6 +14,7 @@ interface GameHudProps extends TouchHandlers {
   hud: HudSnapshot;
   layoutMode: ScreenLayoutMode;
   showTouchControls: boolean;
+  onOpenMap: () => void;
   onToggleMute: () => void;
   onTogglePause: () => void;
   onRestartStage: () => void;
@@ -21,6 +22,7 @@ interface GameHudProps extends TouchHandlers {
 
 interface PortraitDockedTopHudProps {
   hud: HudSnapshot;
+  onOpenMap: () => void;
   onToggleMute: () => void;
   onTogglePause: () => void;
   onRestartStage: () => void;
@@ -81,12 +83,14 @@ function StanceGlyph({ isBlue, className }: { isBlue: boolean; className: string
 function UtilityButtons({
   muted,
   compact,
+  onOpenMap,
   onToggleMute,
   onTogglePause,
   onRestartStage,
 }: {
   muted: boolean;
   compact: boolean;
+  onOpenMap: () => void;
   onToggleMute: () => void;
   onTogglePause: () => void;
   onRestartStage: () => void;
@@ -96,6 +100,30 @@ function UtilityButtons({
 
   return (
     <div className="flex flex-row gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
+      <button
+        type="button"
+        tabIndex={-1}
+        data-testid="hud-open-map"
+        aria-label="Abrir mapa histórico"
+        title="Mapa Histórico"
+        onClick={(e) => {
+          e.currentTarget.blur();
+          onOpenMap();
+        }}
+        className={`sv-btn-wood ${btnSize} flex items-center justify-center cursor-pointer`}
+      >
+        <svg viewBox="0 0 16 16" className={iconSize} shapeRendering="crispEdges" aria-hidden="true">
+          <rect x="1" y="3" width="4" height="10" fill="#6b3416" />
+          <rect x="6" y="2" width="4" height="10" fill="#8c481e" />
+          <rect x="11" y="3" width="4" height="10" fill="#6b3416" />
+          <rect x="2" y="4" width="2" height="8" fill="#f7e7c1" />
+          <rect x="7" y="3" width="2" height="8" fill="#ffe596" />
+          <rect x="12" y="4" width="2" height="8" fill="#f7e7c1" />
+          <rect x="3" y="8" width="2" height="2" fill="#1b7a4f" />
+          <rect x="7" y="6" width="2" height="2" fill="#c83226" />
+        </svg>
+      </button>
+
       <button
         type="button"
         tabIndex={-1}
@@ -389,6 +417,7 @@ function MultiTouchGamepad({
  */
 export function PortraitDockedTopHud({
   hud,
+  onOpenMap,
   onToggleMute,
   onTogglePause,
   onRestartStage,
@@ -446,6 +475,7 @@ export function PortraitDockedTopHud({
           <UtilityButtons
             muted={hud.muted}
             compact={true}
+            onOpenMap={onOpenMap}
             onToggleMute={onToggleMute}
             onTogglePause={onTogglePause}
             onRestartStage={onRestartStage}
@@ -587,6 +617,7 @@ export function GameHud({
   hud,
   layoutMode,
   showTouchControls,
+  onOpenMap,
   onToggleMute,
   onTogglePause,
   onRestartStage,
@@ -800,6 +831,7 @@ export function GameHud({
             <UtilityButtons
               muted={hud.muted}
               compact={isLandscapeMobile}
+              onOpenMap={onOpenMap}
               onToggleMute={onToggleMute}
               onTogglePause={onTogglePause}
               onRestartStage={onRestartStage}

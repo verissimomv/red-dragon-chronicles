@@ -8,6 +8,8 @@ import type {
   WeaponId,
   WeaponPickup,
 } from './types';
+import { drawMetalSlugEnemy, drawMetalSlugHero } from './metalSlugSprites';
+import { drawAnimatedPixelParticle } from './particleSprites';
 
 // Snap to the 2-unit pixel grid (1 exact GBA pixel at 0.5x internal scale)
 function px(v: number): number {
@@ -46,19 +48,69 @@ function circle(
   }
 }
 
+const ditherPatternCache = new Map<string, CanvasPattern | null>();
+
+function getCheckerPattern(ctx: CanvasRenderingContext2D, color: string): CanvasPattern | null {
+  if (ditherPatternCache.has(color)) {
+    return ditherPatternCache.get(color) ?? null;
+  }
+  if (typeof document === 'undefined') return null;
+  const tile = document.createElement('canvas');
+  tile.width = 4;
+  tile.height = 4;
+  const tctx = tile.getContext('2d');
+  if (!tctx) return null;
+  tctx.fillStyle = color;
+  tctx.fillRect(0, 0, 2, 2);
+  tctx.fillRect(2, 2, 2, 2);
+  const pat = ctx.createPattern(tile, 'repeat');
+  ditherPatternCache.set(color, pat);
+  return pat;
+}
+
 /**
- * Minish Cap 4-point twinkling pixel star sparkle.
+ * Subtle classic SNK / Metal Slug ordered checkerboard pixel dithering strip (1-draw-call CanvasPattern!).
+ */
+function drawDitherStrip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  rows: number,
+  color: string
+): void {
+  const pat = getCheckerPattern(ctx, color);
+  if (pat) {
+    ctx.fillStyle = pat;
+    ctx.fillRect(px(x), px(y), px(w), rows * 2);
+  } else {
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = color;
+    ctx.fillRect(px(x), px(y), px(w), rows * 2);
+    ctx.restore();
+  }
+}
+
+/**
+ * Minish Cap / Metal Slug crisp 4-point twinkling pixel star sparkle with optional dark outline.
  */
 export function drawToonSparkle(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   size: number,
-  color: string
+  color: string,
+  outlineColor?: string
 ): void {
   const x = px(cx);
   const y = px(cy);
   const s = Math.max(2, px(size));
+  if (outlineColor) {
+    ctx.fillStyle = outlineColor;
+    ctx.fillRect(x - 2, y - s - 2, 4, s * 2 + 6);
+    ctx.fillRect(x - s - 2, y - 2, s * 2 + 6, 4);
+  }
   ctx.fillStyle = color;
   ctx.fillRect(x - 1, y - s, 2, s * 2 + 2);
   ctx.fillRect(x - s, y - 1, s * 2 + 2, 2);
@@ -303,39 +355,43 @@ export function drawToonPlatform(ctx: CanvasRenderingContext2D, p: Platform, tim
   rect(ctx, x - 2, y - 2, w + 4, h + 4, outline);
 
   if (p.kind === 'wood_pier') {
-    // Warm sunlit cedar planks with crisp bevel, woodgrain, brass bolts & heavy pilings
-    rect(ctx, x, y, w, h, '#6b3c21');
+    // Metal Slug weathered harbor cedar planks with iron brackets, rivets, dithered shadow & heavy pilings
+    rect(ctx, x, y, w, h, '#5e341c');
     rect(ctx, x, y, w, 14, '#a86538');
     rect(ctx, x, y, w, 6, '#d99357');
     rect(ctx, x, y, w, 2, '#f5c78e');
-    rect(ctx, x, y + 14, w, 4, '#472514');
+    rect(ctx, x, y + 14, w, 4, '#381c0e');
+    drawDitherStrip(ctx, x + 2, y + 18, w - 4, 2, '#381c0e');
     for (let pxPos = x + 28; pxPos < x + w - 6; pxPos += 34) {
-      rect(ctx, pxPos, y, 2, 16, '#3d1e0f');
-      rect(ctx, pxPos - 8, y + 6, 4, 4, '#ffd859'); // brass nail
+      rect(ctx, pxPos, y, 2, 16, '#2e160c');
+      // Iron strap bracket + brass rivet
+      rect(ctx, pxPos - 10, y + 4, 8, 8, '#3b4252');
+      rect(ctx, pxPos - 8, y + 6, 4, 4, '#ffd859');
       rect(ctx, pxPos - 8, y + 8, 4, 2, '#a16207');
     }
     if (h > 42) {
       for (const pilX of [x + 18, x + w - 40]) {
-        rect(ctx, pilX, y + 18, 22, h - 18, '#361b0e');
+        rect(ctx, pilX, y + 18, 22, h - 18, '#2b140a');
         rect(ctx, pilX + 2, y + 18, 18, h - 18, '#61341c');
         rect(ctx, pilX + 4, y + 18, 6, h - 18, '#874c2a');
-        // Coiled harbor mooring rope band
+        // Coiled harbor mooring rope band + weathered iron collar
         rect(ctx, pilX, y + 26, 22, 6, '#d9b06c');
         rect(ctx, pilX, y + 28, 22, 2, '#8c6239');
+        rect(ctx, pilX, y + 40, 22, 4, '#475569');
       }
     }
   } else if (p.kind === 'snow_rock') {
-    // Minish Cap sculpted alpine cliff masonry with hue-shifted slate shadows & fluffy scalloped snowdrifts
+    // Sculpted alpine cliff masonry with ordered dithering shadows & fluffy scalloped snowdrifts
     rect(ctx, x, y, w, h, '#4f698a');
-    for (let ry = y + 16; ry < y + h - 8; ry += 22) {
-      rect(ctx, x, ry, w, 2, '#2d3f59');
+    drawDitherStrip(ctx, x + 2, y + 14, w - 4, 2, '#2d3f59');
+    for (let ry = y + 18; ry < y + h - 8; ry += 22) {
+      rect(ctx, x, ry, w, 2, '#23324a');
       rect(ctx, x, ry + 2, w, 2, '#7494bd');
       for (let rx = x + (ry % 44 === 0 ? 18 : 36); rx < x + w - 12; rx += 42) {
-        rect(ctx, rx, ry, 2, 22, '#2d3f59');
+        rect(ctx, rx, ry, 2, 22, '#23324a');
         rect(ctx, rx + 2, ry + 4, 4, 12, '#6483ab');
       }
     }
-    // Rounded fluffy Minish snow cap with cyan underside shadow & sparkle
     rect(ctx, x, y, w, 10, '#f5fbff');
     rect(ctx, x, y, w, 4, '#ffffff');
     rect(ctx, x, y + 8, w, 4, '#b8dcf7');
@@ -344,73 +400,79 @@ export function drawToonPlatform(ctx: CanvasRenderingContext2D, p: Platform, tim
       rect(ctx, sx + 2, y + 14, 8, 4, '#95c5eb');
     }
   } else if (p.kind === 'rice_terrace') {
-    // Signature Minish Cap emerald-meadow platform! Scalloped overhanging grass, sunlit lime rim, tiny daisies & warm cobblestone wall!
-    rect(ctx, x, y, w, h, '#8f5932');
-    // Warm beveled Minish cobblestone/earth blocks
-    for (let ry = y + 18; ry < y + h - 6; ry += 20) {
-      rect(ctx, x, ry, w, 2, '#57311b');
+    // Lush emerald-meadow platform with Metal Slug textured earth masonry, ordered dithering & swaying wildflowers
+    rect(ctx, x, y, w, h, '#87512c');
+    drawDitherStrip(ctx, x + 2, y + 14, w - 4, 2, '#4f2915');
+    for (let ry = y + 20; ry < y + h - 6; ry += 20) {
+      rect(ctx, x, ry, w, 2, '#4f2915');
       rect(ctx, x, ry + 2, w, 2, '#b37646');
       for (let rx = x + (ry % 40 === 0 ? 14 : 32); rx < x + w - 10; rx += 36) {
-        rect(ctx, rx, ry, 2, 20, '#57311b');
+        rect(ctx, rx, ry, 2, 20, '#4f2915');
         rect(ctx, rx + 4, ry + 6, 10, 4, '#a66b3c');
       }
     }
-    // Lush 3-tone Minish Cap grass turf + scalloped overhang lip
-    rect(ctx, x, y, w, 12, '#34993d');
+    rect(ctx, x, y, w, 12, '#2f8f38');
     rect(ctx, x, y, w, 6, '#67d147');
     rect(ctx, x, y, w, 2, '#b6f768');
     for (let gx = x + 2; gx < x + w - 12; gx += 16) {
-      // Scalloped hanging grass tuft with deep forest outline
-      rect(ctx, gx, y + 12, 12, 4, '#1b592c');
-      rect(ctx, gx + 2, y + 10, 8, 4, '#34993d');
-      rect(ctx, gx + 4, y + 14, 4, 4, '#1b592c');
-      // Animated swaying grass blades & tiny Minish meadow wildflowers
+      rect(ctx, gx, y + 12, 12, 4, '#184f26');
+      rect(ctx, gx + 2, y + 10, 8, 4, '#2f8f38');
+      rect(ctx, gx + 4, y + 14, 4, 4, '#184f26');
       const sway = px(Math.sin(time * 2.8 + gx * 0.08) * 2);
       rect(ctx, gx + 4 + sway, y - 6, 2, 6, '#67d147');
       if (gx % 48 === 0) {
-        // Tiny pink/white/gold daisy blossom
         const flowerCol = gx % 96 === 0 ? '#fff3bf' : '#ff9ecd';
         rect(ctx, gx + 2 + sway, y - 10, 6, 4, flowerCol);
         rect(ctx, gx + 4 + sway, y - 10, 2, 2, '#ffd43b');
       }
     }
   } else if (p.kind === 'furnace_deck') {
-    rect(ctx, x, y, w, h, '#5c3932');
-    rect(ctx, x, y, w, 10, '#9e6552');
+    // Metal Slug industrial riveted steel catwalk with hazard stripes & glowing furnace grates!
+    rect(ctx, x, y, w, h, '#4f322d');
+    rect(ctx, x, y, w, 10, '#915c4a');
     rect(ctx, x, y, w, 4, '#d99a79');
-    for (let fx = x + 16; fx < x + w - 26; fx += 52) {
-      rect(ctx, fx, y + 16, 26, 10, '#29120e');
-      rect(ctx, fx + 2, y + 18, 22, 6, '#ff7b29');
-      rect(ctx, fx + 6, y + 20, 14, 2, '#fff099');
+    rect(ctx, x, y + 10, w, 2, '#24110e');
+    drawDitherStrip(ctx, x + 2, y + 12, w - 4, 2, '#2e1612');
+    for (let fx = x + 12; fx < x + w - 26; fx += 48) {
+      // Industrial hazard chevron accent + glowing molten vent
+      rect(ctx, fx, y + 2, 8, 6, '#f59e0b');
+      rect(ctx, fx + 4, y + 2, 4, 6, '#24110e');
+      rect(ctx, fx + 4, y + 16, 26, 10, '#24100c');
+      rect(ctx, fx + 6, y + 18, 22, 6, '#ff7b29');
+      rect(ctx, fx + 10, y + 20, 14, 2, '#fff099');
     }
   } else if (p.kind === 'plaza_stone') {
-    // Minish Cap Hyrule-Town sunlit limestone paving with beveled flagstones
-    rect(ctx, x, y, w, h, '#b8a282');
+    // Detailed flagstone paving with crisp bevels & dithered under-edge
+    rect(ctx, x, y, w, h, '#b39b7a');
     rect(ctx, x, y, w, 10, '#ede0c7');
     rect(ctx, x, y, w, 4, '#fffaf0');
+    drawDitherStrip(ctx, x + 2, y + 10, w - 4, 2, '#78654e');
     for (let ry = y + 16; ry < y + h - 6; ry += 18) {
-      rect(ctx, x, ry, w, 2, '#78654e');
+      rect(ctx, x, ry, w, 2, '#695640');
       rect(ctx, x, ry + 2, w, 2, '#d9c8ab');
       for (let rx = x + (ry % 36 === 0 ? 18 : 34); rx < x + w - 12; rx += 38) {
-        rect(ctx, rx, ry, 2, 18, '#78654e');
+        rect(ctx, rx, ry, 2, 18, '#695640');
       }
     }
   } else {
-    // Act VI / VII sleek sunlit cyber-skyway deck with luminous jade rail & beveled navy armor
-    rect(ctx, x, y, w, h, '#283863');
-    rect(ctx, x, y, w, 10, '#4f6aa6');
+    // Act VI / VII armored high-tech skyway deck with rivets, luminous jade rail & mechanical panel seams
+    rect(ctx, x, y, w, h, '#243359');
+    rect(ctx, x, y, w, 10, '#4a66a3');
     rect(ctx, x, y, w, 4, '#5eead4');
     rect(ctx, x, y, w, 2, '#ccfbf1');
+    drawDitherStrip(ctx, x + 2, y + 10, w - 4, 2, '#141c38');
     for (let nx = x + 16; nx < x + w - 22; nx += 44) {
-      rect(ctx, nx, y + 16, 22, 6, '#182242');
+      rect(ctx, nx, y + 16, 22, 6, '#141c38');
       rect(ctx, nx + 2, y + 18, 18, 2, '#ff7597');
+      rect(ctx, nx - 6, y + 14, 4, 4, '#7dd3fc');
     }
   }
 }
 
 /**
- * Minish Cap / Wind Waker Toon Link-inspired Protagonist (Lin) with expressive cat-shaped eyes,
- * fluttering cap/headband tails, 3-tone cel-shaded tunic, squash-and-stretch & swirling toon slash arcs!
+ * SNK Metal Slug Young Chinese Protagonist (Lin):
+ * Renders grounded 34x32 Metal Slug tactical pixel matrices with synchronized
+ * squash-and-stretch and hand-anchored 2-frame pixel-art weapon & martial strike animations!
  */
 export function drawToonPlayer(
   ctx: CanvasRenderingContext2D,
@@ -418,198 +480,12 @@ export function drawToonPlayer(
   time: number,
   isTitleMode: boolean
 ): void {
-  // Vibrant cel-shaded Wind Waker dash afterimages
-  for (const ghost of player.afterimages) {
-    ctx.save();
-    ctx.globalAlpha = ghost.alpha * 0.48;
-    const gCol = ghost.stance === 'blue' ? '#5eead4' : '#ff6b6b';
-    circle(ctx, ghost.x + player.w * 0.5, ghost.y + player.h * 0.52, 14, gCol);
-    ctx.restore();
-  }
-
-  // Flowing multi-segmented Minish scarf / wind-ribbon with colored outline & bright highlight
-  if (player.scarfPoints.length > 1) {
-    const scarfOut = player.stance === 'blue' ? '#0d3b66' : '#5c1118';
-    const scarfMain = player.stance === 'blue' ? '#38bdf8' : '#e63946';
-    const scarfTip = player.stance === 'blue' ? '#a5f3fc' : '#ffd859';
-    for (let i = player.scarfPoints.length - 1; i >= 0; i--) {
-      const pt = player.scarfPoints[i];
-      const sz = i === player.scarfPoints.length - 1 ? 6 : 8;
-      rect(ctx, pt.x - sz * 0.5 - 2, pt.y - sz * 0.5 - 2, sz + 4, sz + 4, scarfOut);
-      rect(ctx, pt.x - sz * 0.5, pt.y - sz * 0.5, sz, sz, i >= player.scarfPoints.length - 2 ? scarfTip : scarfMain);
-    }
-  }
-
-  if (!isTitleMode && player.invulnTimer > 0 && Math.floor(time * 18) % 2 === 0) {
-    return;
-  }
-
-  const cx = px(player.x + player.w * 0.5);
-  const bottomY = px(player.y + player.h);
-  const f = player.facing;
-  const flash = player.hitFlash > 0;
-  const isBlue = player.stance === 'blue';
-
-  // Subtle Minish Cap squash-and-stretch anchored at feet!
-  ctx.save();
-  const sx = player.scaleX || 1;
-  const sy = player.scaleY || 1;
-  if (Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01) {
-    ctx.translate(cx, bottomY);
-    ctx.scale(sx, sy);
-    ctx.translate(-cx, -bottomY);
-  }
-
-  // Hue-shifted Minish Cap colored outlines & vibrant 3-tone cel palettes
-  const outline = isBlue ? '#142342' : '#380f16';
-  const tunicShade = flash ? '#ffffff' : isBlue ? '#155e99' : '#961e22';
-  const tunicMain = flash ? '#ffffff' : isBlue ? '#2998de' : '#db3530';
-  const tunicHi = flash ? '#ffffff' : isBlue ? '#70d6ff' : '#ff725e';
-  const sashCol = flash ? '#ffffff' : isBlue ? '#a5f3fc' : '#ffe066';
-  const bandCol = isBlue ? '#5eead4' : '#ff922b';
-  const skinBase = flash ? '#ffffff' : '#ffdbb8';
-  const skinShade = flash ? '#ffffff' : '#e8b389';
-
-  const moving = player.grounded && Math.abs(player.vx) > 12;
-  const stride = moving ? px(Math.sin(player.walkDist * 0.1) * 6) : 0;
-  const runBob = moving ? px(Math.abs(Math.cos(player.walkDist * 0.1)) * 2) : 0;
-  const airLift = !player.grounded ? 4 : 0;
-  const yBase = bottomY - runBob;
-
-  // 1. Cuffed adventure boots (Minish Cap rich chestnut leather + cream cuff)
-  rect(ctx, cx - 10 - stride, bottomY - 12 - airLift, 10, 12, outline);
-  rect(ctx, cx - 8 - stride, bottomY - 10 - airLift, 6, 8, '#6e3d20');
-  rect(ctx, cx - 8 - stride, bottomY - 10 - airLift, 6, 2, '#d49a6a');
-
-  rect(ctx, cx + 2 + stride, bottomY - 12, 10, 12, outline);
-  rect(ctx, cx + 4 + stride, bottomY - 10, 6, 8, '#8a4f28');
-  rect(ctx, cx + 4 + stride, bottomY - 10, 6, 2, '#f0c492');
-
-  // 2. Back arm (animated swing)
-  const armSwing = moving ? px(Math.cos(player.walkDist * 0.1) * 4) : 0;
-  rect(ctx, cx - f * 10 - 4, yBase - 28 + armSwing, 8, 12, outline);
-  rect(ctx, cx - f * 10 - 2, yBase - 26 + armSwing, 4, 8, tunicShade);
-  rect(ctx, cx - f * 10 - 2, yBase - 20 + armSwing, 4, 4, skinBase);
-
-  // 3. Flared Minish-style martial tunic skirt & 3-tone cel torso
-  rect(ctx, cx - 14, yBase - 20, 28, 10, outline);
-  rect(ctx, cx - 12, yBase - 18, 24, 6, tunicShade);
-  rect(ctx, cx - 10, yBase - 18, 16, 4, tunicMain);
-
-  rect(ctx, cx - 12, yBase - 34, 24, 18, outline);
-  rect(ctx, cx - 10, yBase - 32, 20, 14, tunicMain);
-  // Crisp cel-shaded highlight on front shoulder & deep shadow on back
-  rect(ctx, f === 1 ? cx - 4 : cx - 10, yBase - 32, 12, 10, tunicHi);
-  rect(ctx, f === 1 ? cx - 10 : cx + 4, yBase - 30, 6, 12, tunicShade);
-  // Golden-trimmed collar & waist sash with belt buckle
-  rect(ctx, cx - 6, yBase - 32, 12, 4, '#fff4cc');
-  rect(ctx, cx - 10, yBase - 22, 20, 4, sashCol);
-  rect(ctx, cx + f * 2 - 2, yBase - 22, 4, 4, '#ffd43b');
-
-  // 4. Expressive Wind Waker / Minish Cap Chibi Head (larger, super lively silhouette!)
-  const headY = yBase - 54;
-  // Trailing Minish adventure cap / headband ribbon tail fluttering behind head
-  const tailBob = px(Math.sin(time * 9) * 2);
-  rect(ctx, cx - f * 14 - 4, headY + 6 + tailBob, 10, 8, outline);
-  rect(ctx, cx - f * 14 - 2, headY + 8 + tailBob, 6, 4, bandCol);
-
-  // Rounded chibi head outline
-  rect(ctx, cx - 12, headY + 2, 24, 20, outline);
-  rect(ctx, cx - 10, headY, 20, 22, outline);
-  // Warm sunlit face & chin cel-shadow
-  rect(ctx, cx - 10, headY + 6, 20, 14, skinBase);
-  rect(ctx, cx - 8, headY + 18, 16, 2, skinShade);
-  // Expressive pointed Toon elf/anime ear peeking on back side
-  rect(ctx, cx - f * 10 - (f === 1 ? 4 : 0), headY + 10, 4, 4, skinBase);
-  // Rosy Wind Waker cheek blush
-  rect(ctx, cx + (f === 1 ? 4 : -8), headY + 16, 4, 2, '#ff9e8a');
-
-  // Sweeping voluminous Toon hair with golden-violet cel highlight
-  const hairDark = '#1d162b';
-  const hairMid = '#302445';
-  const hairHi = '#564378';
-  rect(ctx, cx - 12, headY, 24, 8, hairDark);
-  rect(ctx, cx - 10, headY + 2, 20, 4, hairMid);
-  rect(ctx, cx - 6, headY + 2, 10, 2, hairHi);
-  // Swept front bang tuft & sideburns
-  rect(ctx, cx + (f === 1 ? -12 : 6), headY + 4, 6, 10, hairDark);
-  rect(ctx, cx + (f === 1 ? 4 : -10), headY + 4, 6, 6, hairDark);
-  rect(ctx, cx + (f === 1 ? 8 : -12), headY + 6, 4, 4, hairMid);
-
-  // Iconic glowing Stance Headband (Ordem Jade / Ruptura Carmim) with gold crest gem
-  rect(ctx, cx - 10, headY + 4, 20, 4, bandCol);
-  rect(ctx, cx + (f === 1 ? 4 : -8), headY + 4, 4, 4, '#fff9db');
-
-  // BIG EXPRESSIVE WIND WAKER / TOON LINK EYES! (White sclera + crisp iris + sparkling catchlight + determined brow)
-  const eyeFrontX = f === 1 ? cx + 2 : cx - 8;
-  const eyeBackX = f === 1 ? cx - 6 : cx + 2;
-  // Front eye
-  rect(ctx, eyeFrontX, headY + 10, 6, 6, '#ffffff');
-  rect(ctx, eyeFrontX + (f === 1 ? 2 : 0), headY + 10, 4, 6, '#14111f');
-  rect(ctx, eyeFrontX + (f === 1 ? 2 : 2), headY + 10, 2, 2, '#ffffff'); // sparkle catchlight!
-  // Determined cel eyebrow
-  rect(ctx, eyeFrontX, headY + 8, 6, 2, hairDark);
-  // Back eye (partially visible in 3/4 Toon profile)
-  rect(ctx, eyeBackX, headY + 10, 4, 6, '#ffffff');
-  rect(ctx, eyeBackX + (f === 1 ? 2 : 0), headY + 10, 2, 6, '#14111f');
-  rect(ctx, eyeBackX, headY + 8, 4, 2, hairDark);
-
-  // 5. Front arm
-  rect(ctx, cx + f * 6 - 2, yBase - 28 - armSwing, 8, 12, outline);
-  rect(ctx, cx + f * 6, yBase - 26 - armSwing, 4, 8, tunicHi);
-  rect(ctx, cx + f * 6, yBase - 20 - armSwing, 4, 4, skinBase);
-
-  // 6. Wind Waker Cel-Shaded Swirl Weapon Arc OR Ruptura Carmim Breaker Slash!
-  if (player.weapon && player.weaponAnimTimer > 0) {
-    const ax = cx + f * 26;
-    // Crisp Wind Waker crescent energy sweep behind weapon!
-    ctx.save();
-    ctx.globalAlpha = 0.72;
-    circle(ctx, ax, yBase - 28, 18, isBlue ? '#70d6ff' : '#ff922b');
-    circle(ctx, ax - f * 6, yBase - 28, 13, '#fffdf0');
-    ctx.restore();
-
-    if (player.weapon === 'dadao') {
-      rect(ctx, ax - 8, yBase - 48, 16, 44, '#f59e0b');
-      rect(ctx, ax - 4 + f * 6, yBase - 44, 10, 36, '#fff9db');
-      drawToonSparkle(ctx, ax + f * 8, yBase - 44, 6, '#ffe066');
-    } else if (player.weapon === 'may4_staff') {
-      rect(ctx, ax - 6, yBase - 48, 14, 40, '#fff4d6');
-      rect(ctx, ax - 2, yBase - 42, 8, 10, '#db3530');
-    } else if (player.weapon === 'long_march_spear') {
-      const sx2 = f === 1 ? cx + 8 : cx - 64;
-      rect(ctx, sx2, yBase - 30, 56, 8, '#381c0e');
-      rect(ctx, sx2 + (f === 1 ? 36 : 4), yBase - 32, 16, 12, '#e03131');
-      rect(ctx, sx2 + (f === 1 ? 46 : 0), yBase - 30, 14, 8, '#ffffff');
-    } else if (player.weapon === 'furnace_hammer') {
-      rect(ctx, ax - 10, yBase - 38, 22, 28, '#29150c');
-      rect(ctx, ax - 8, yBase - 36, 18, 24, '#ff7b29');
-      rect(ctx, ax - 4, yBase - 30, 10, 14, '#fff9db');
-    } else if (player.weapon === 'archive_codex') {
-      circle(ctx, ax, yBase - 28, 16, 'rgba(45, 212, 191, 0.55)');
-      rect(ctx, ax - 8, yBase - 36, 16, 16, '#fff9db');
-      drawToonSparkle(ctx, ax, yBase - 28, 6, '#5eead4');
-    } else if (player.weapon === 'sez_wrench') {
-      rect(ctx, ax - 8, yBase - 34, 20, 14, '#38bdf8');
-      rect(ctx, ax - 4, yBase - 30, 12, 6, '#fff9db');
-    } else {
-      rect(ctx, ax - 6, yBase - 34, 16, 16, '#ffd43b');
-      rect(ctx, ax - 2 + f * 6, yBase - 30, 14, 8, '#5eead4');
-      drawToonSparkle(ctx, ax + f * 10, yBase - 26, 6, '#ffffff');
-    }
-  } else if (!isBlue && (player.attackTimer > 0 || player.dashTimer > 0)) {
-    const ax = cx + f * 22;
-    rect(ctx, ax - 6, yBase - 42, 10, 36, '#e03131');
-    rect(ctx, ax - 2 + f * 4, yBase - 36, 6, 24, '#fff3bf');
-    drawToonSparkle(ctx, ax + f * 6, yBase - 36, 6, '#ffe066');
-  }
-
-  ctx.restore();
+  drawMetalSlugHero(ctx, player, time, isTitleMode);
 }
 
 /**
- * Minish Cap / Wind Waker expressive Toon GBA enemies with bold eyes, metallic cel shines,
- * crested shields & cartoonish telegraph cues.
+ * SNK Metal Slug Expressive Enemies:
+ * Rebel Army Soldiers, Heavy Shield Troopers, Mini-UFO Drones & Field Cannon + Rebel Gunner!
  */
 export function drawToonEnemy(
   ctx: CanvasRenderingContext2D,
@@ -617,109 +493,7 @@ export function drawToonEnemy(
   stageId: number,
   time: number
 ): void {
-  ctx.save();
-  const ex = px(e.x);
-  const ey = px(e.y);
-  const cx = px(e.x + e.w * 0.5);
-
-  if (e.state === 'ko') {
-    ctx.globalAlpha = Math.max(0, e.koTimer / 0.42);
-  }
-  const flash = e.hitFlash > 0;
-
-  if (e.archetype === 'naval_cannon') {
-    // Minish Cap brass-and-oak wheeled cannon with curved cel gleam & sparkling fuse!
-    rect(ctx, ex + 4, ey + 14, e.w - 8, 18, '#2b160d');
-    rect(ctx, ex + 6, ey + 16, e.w - 12, 14, flash ? '#ffffff' : '#8f5530');
-    rect(ctx, ex + 8, ey + 16, e.w - 16, 4, flash ? '#ffffff' : '#c98650');
-    const bx = e.facing === -1 ? ex - 6 : ex + 16;
-    rect(ctx, bx, ey + 4, 38, 16, '#141829');
-    rect(ctx, bx + 2, ey + 6, 34, 12, flash ? '#ffffff' : '#4a5a78');
-    rect(ctx, bx + 4, ey + 6, 28, 4, flash ? '#ffffff' : '#8fa5c9'); // metallic cel sheen
-    // Brass muzzle ring
-    rect(ctx, e.facing === -1 ? bx + 2 : bx + 30, ey + 4, 6, 16, '#ffd43b');
-    rect(ctx, e.facing === -1 ? bx + 2 : bx + 30, ey + 6, 6, 4, '#fff9db');
-    // Spoked wooden carriage wheel
-    circle(ctx, cx, ey + 28, 11, '#2b160d');
-    circle(ctx, cx, ey + 28, 7, '#c98650');
-    circle(ctx, cx, ey + 28, 3, '#ffd43b');
-    if (e.state === 'telegraph') {
-      drawToonSparkle(ctx, cx + e.facing * 24, ey + 6, Math.sin(time * 36) > 0 ? 8 : 6, '#ffe066');
-    }
-  } else if (e.archetype === 'hover_orbiter') {
-    // Wind Waker magical lantern-construct / spirit orb with expressive glowing eye & fluttering charms
-    const hy = px(Math.sin(time * 4.8 + e.animPhase) * 6);
-    const col =
-      stageId === 0
-        ? '#34d399'
-        : stageId === 1
-        ? '#fbbf24'
-        : stageId === 2
-        ? '#7dd3fc'
-        : stageId === 3
-        ? '#fb923c'
-        : stageId === 4
-        ? '#e879f9'
-        : '#38bdf8';
-    // Fluttering paper talisman tails underneath
-    const sway = px(Math.sin(time * 8 + e.animPhase) * 3);
-    rect(ctx, cx - 8 + sway, ey + 30 + hy, 6, 10, '#fff4d6');
-    rect(ctx, cx + 2 - sway, ey + 30 + hy, 6, 10, '#ff8787');
-    // Outer brass/slate shell with cel highlight
-    circle(ctx, cx, ey + 18 + hy, 18, '#1a152e');
-    circle(ctx, cx, ey + 18 + hy, 14, flash ? '#ffffff' : '#434f6e');
-    circle(ctx, cx - 4, ey + 12 + hy, 6, flash ? '#ffffff' : '#7b8eb8');
-    // Expressive glowing Toon eye
-    circle(ctx, cx + e.facing * 4, ey + 18 + hy, 8, '#14111f');
-    circle(ctx, cx + e.facing * 4, ey + 18 + hy, 6, e.state === 'telegraph' ? '#fff9db' : col);
-    rect(ctx, cx + e.facing * 4 - 2, ey + 15 + hy, 2, 2, '#ffffff');
-  } else if (e.archetype === 'shielded_enforcer') {
-    // Minish Cap Darknut-inspired crested guard with golden plumed helm & dragon-emblem shield
-    rect(ctx, cx - 4, ey - 8, 10, 10, '#4a1218');
-    rect(ctx, cx - 2, ey - 6, 6, 6, '#ff6b4a'); // crimson crest plume
-    rect(ctx, ex + 4, ey + 2, e.w - 8, e.h - 2, '#1d1626');
-    rect(ctx, ex + 6, ey + 14, e.w - 12, e.h - 16, flash ? '#ffffff' : '#5e6f8f');
-    rect(ctx, ex + 8, ey + 16, 8, e.h - 22, flash ? '#ffffff' : '#9ab0d4'); // cel sheen
-    rect(ctx, ex + 6, ey + 2, e.w - 12, 14, flash ? '#ffffff' : '#c92a2a');
-    rect(ctx, ex + 8, ey + 4, e.w - 16, 4, flash ? '#ffffff' : '#ff6b6b');
-    // Glowing fierce visor eyes
-    rect(ctx, e.facing === 1 ? ex + 18 : ex + 8, ey + 8, 10, 4, '#14111f');
-    rect(ctx, e.facing === 1 ? ex + 20 : ex + 10, ey + 8, 6, 4, '#ffe066');
-    if (e.shielded) {
-      const sx = e.facing === 1 ? ex + e.w - 6 : ex - 10;
-      rect(ctx, sx, ey + 2, 16, e.h - 4, '#380e14');
-      rect(ctx, sx + 2, ey + 4, 12, e.h - 8, '#e03131');
-      rect(ctx, sx + 4, ey + 6, 4, e.h - 14, '#ff8787');
-      rect(ctx, sx + 4, ey + 14, 8, 16, '#ffd43b');
-      rect(ctx, sx + 6, ey + 16, 4, 10, '#fff9db');
-    }
-  } else {
-    // Expressive Minish Cap patrol charger with big angry Wind Waker eyes, crested cap & bouncy stride
-    const crouch = e.state === 'telegraph' ? 6 : 0;
-    const stride = px(Math.sin(time * 10 + e.animPhase) * 4);
-    rect(ctx, ex + 6, ey + e.h - 12, 8, 12, '#1a1524');
-    rect(ctx, ex + e.w - 14, ey + e.h - 12 + stride * 0.5, 8, 12, '#1a1524');
-    rect(ctx, ex + 4, ey + 2 + crouch, e.w - 8, e.h - 12 - crouch, '#241414');
-    const bodyCol = stageId === 0 || stageId === 4 ? '#b83d2b' : '#4f6d94';
-    const hiCol = stageId === 0 || stageId === 4 ? '#eb6b4e' : '#80a6d4';
-    rect(ctx, ex + 6, ey + 16 + crouch, e.w - 12, e.h - 28 - crouch, flash ? '#ffffff' : bodyCol);
-    rect(ctx, ex + 8, ey + 16 + crouch, 6, e.h - 32 - crouch, flash ? '#ffffff' : hiCol);
-    // Helmet & face
-    rect(ctx, ex + 6, ey + 4 + crouch, e.w - 12, 12, flash ? '#ffffff' : '#323f5c');
-    rect(ctx, ex + 8, ey + 4 + crouch, e.w - 16, 4, flash ? '#ffffff' : '#6b7fa8');
-    // Big angry Wind Waker eyes
-    const eyeX = e.facing === 1 ? ex + 16 : ex + 8;
-    rect(ctx, eyeX, ey + 8 + crouch, 8, 6, '#ffffff');
-    rect(ctx, eyeX + (e.facing === 1 ? 4 : 0), ey + 10 + crouch, 4, 4, '#e03131');
-    rect(ctx, eyeX, ey + 8 + crouch, 8, 2, '#14111f'); // furrowed brow
-    if (e.state === 'telegraph') {
-      rect(ctx, cx - 4, ey - 26, 8, 14, '#29150d');
-      rect(ctx, cx - 2, ey - 24, 4, 10, '#ffe066');
-      rect(ctx, cx - 4, ey - 10, 8, 6, '#29150d');
-      rect(ctx, cx - 2, ey - 8, 4, 2, '#ffe066');
-    }
-  }
-  ctx.restore();
+  drawMetalSlugEnemy(ctx, e, stageId, time);
 }
 
 /**
@@ -942,28 +716,10 @@ export function drawToonExitGate(
 }
 
 /**
- * Wind Waker billowy cel-shaded smoke swirls & Minish Cap 4-point star sparkles for particles.
+ * Multi-Frame SNK Metal Slug Pixel-Art Particle Renderer:
+ * Cycles through dedicated pixel-art frames for dust, sparks, slashes, crystals,
+ * debris shards, and stance-switch bursts with coherent velocity/lifecycle squash-and-stretch!
  */
 export function drawToonParticle(ctx: CanvasRenderingContext2D, pt: Particle): void {
-  if (!pt.active) return;
-  ctx.save();
-  ctx.globalAlpha = Math.max(0, pt.alpha);
-  const sz = Math.max(2, px(pt.size));
-  if (pt.kind === 'ring') {
-    const r = Math.min(28, pt.size);
-    circle(ctx, pt.x, pt.y, r + 2, '#1d162b');
-    circle(ctx, pt.x, pt.y, r, pt.color);
-    circle(ctx, pt.x - 2, pt.y - 2, Math.max(2, r * 0.5), '#fffdf0');
-  } else if (pt.kind === 'smoke') {
-    // Iconic Wind Waker puffy cartoon smoke swirl!
-    const r = Math.max(4, Math.min(14, sz));
-    circle(ctx, pt.x, pt.y, r + 2, 'rgba(34, 24, 48, 0.55)');
-    circle(ctx, pt.x, pt.y, r, pt.color);
-    circle(ctx, pt.x - 2, pt.y - 2, Math.max(2, r * 0.55), '#fffdf5');
-  } else if (pt.kind === 'spark') {
-    drawToonSparkle(ctx, pt.x, pt.y, Math.max(3, sz * 0.8), pt.color);
-  } else {
-    rect(ctx, pt.x - sz * 0.5, pt.y - sz * 0.5, sz, sz, pt.color);
-  }
-  ctx.restore();
+  drawAnimatedPixelParticle(ctx, pt);
 }

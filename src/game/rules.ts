@@ -202,6 +202,8 @@ export function createInitialPlayer(spawnX: number, spawnY: number, stance: Stan
     scaleX: 1,
     scaleY: 1,
     walkDist: 0,
+    animTimer: 0,
+    walkFrame: 0,
     scarfPoints,
     afterimages: [],
     dead: false,
@@ -363,6 +365,8 @@ export function stepPlayerPhysics(
       const res = createBlueSupportPlatform(player, activePlatforms, nextPlatformId(), mods.bluePlatformTtlMult);
       activePlatforms = res.platforms;
       events.bluePlatformCreated = true;
+      player.scaleX = 0.88;
+      player.scaleY = 1.14;
       // Snap cleanly onto newly conjured Ordem Jade platform if falling
       if (player.vy > 0) {
         player.vy = 0;
@@ -632,9 +636,15 @@ export function stepPlayerPhysics(
     }
   }
 
-  // Update walk distance synced to ground velocity
-  if (player.grounded && Math.abs(player.vx) > 10) {
+  // Update walk animation timer (deltaTime) & 4-frame circular walk cycle when moving on ground; reset to 0 when idle/airborne
+  if (player.grounded && Math.abs(player.vx) > 0.1) {
+    const speedRatio = Math.max(0.65, Math.min(1.5, Math.abs(player.vx) / PHYSICS.MOVE_SPEED));
+    player.animTimer += dt * speedRatio;
+    player.walkFrame = (Math.floor(player.animTimer * 10) % 4) + 1;
     player.walkDist += Math.abs(player.vx) * dt;
+  } else {
+    player.animTimer = 0;
+    player.walkFrame = 0;
   }
 
   // Decay Blue Ether platforms & Chain bridge sag

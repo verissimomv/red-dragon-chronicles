@@ -554,164 +554,178 @@ function drawProtagonist(
   const bright = isBlue ? '#56c7ff' : '#f25749';
   const deep = isBlue ? '#163f63' : '#731919';
   const trim = isBlue ? '#a5f3fc' : '#ffd859';
-  const outline = '#17111a';
-  const skin = '#f5cfa8';
-  const hair = '#1c1624';
+  const outline = '#1f1a13';
+  const skin = '#f2c69c';
+  const skinHi = '#ffecd1';
+  const skinShade = '#cf9266';
+  const hair = '#24273d';
+  const hairHi = '#5a688c';
+  const hairShade = '#121321';
 
   const breath = Math.sin(time * 2.2 + (isBlue ? 0 : 1.1)) > 0.65 ? 1 : 0;
   const scarfWave1 = Math.round(Math.sin(time * 5.2 + (isBlue ? 0 : 1.6)) * 1.4);
   const scarfWave2 = Math.round(Math.sin(time * 5.2 - 1.0 + (isBlue ? 0 : 1.6)) * 2.0);
 
   // Ground shadow
-  px(ctx, x - 1, y + 21, 13, 2, 'rgba(12, 8, 18, 0.55)');
+  px(ctx, x - 2, y + 21, 15, 2, 'rgba(12, 8, 18, 0.55)');
 
-  // Legs / boots (facing right toward the rising sun, 3/4 back view)
-  px(ctx, x + 2, y + 16, 3, 6, '#231d29');
-  px(ctx, x + 6, y + 16, 3, 6, '#1a1521');
+  // Olive-khaki tactical backpack peeking behind shoulder (signature Metal Slug silhouette!)
+  px(ctx, x - 3, y + 7 + breath, 4, 8, outline);
+  px(ctx, x - 2, y + 8 + breath, 2, 6, '#9b8d57');
+  px(ctx, x - 2, y + 8 + breath, 2, 2, '#d4c48a');
+
+  // Metal Slug tactical combat-crouch cargo trousers & heavy laced boots facing right
+  px(ctx, x + 1, y + 15, 4, 4, outline);
+  px(ctx, x + 2, y + 15, 2, 3, '#9b8d57');
+  px(ctx, x + 6, y + 15, 4, 4, outline);
+  px(ctx, x + 7, y + 15, 2, 3, '#d4c48a');
+  // Heavy combat boots
+  px(ctx, x, y + 18, 5, 4, outline);
+  px(ctx, x + 1, y + 19, 3, 2, '#593c22');
+  px(ctx, x + 6, y + 18, 5, 4, outline);
+  px(ctx, x + 7, y + 19, 3, 2, '#8c643b');
 
   // --- ERA-SPECIFIC BODY / COAT / PROP TRANSMUTATION ---
   if (eraIndex === 0) {
     // 1839 Qing Era: Flowing traditional long Changshan robe + bamboo scroll (Blue) / Dadao hilt (Red)
-    px(ctx, x, y + 6 + breath, 11, 14, outline);
-    px(ctx, x + 1, y + 7 + breath, 9, 12, main);
-    px(ctx, x + 8, y + 7 + breath, 2, 12, bright);
+    px(ctx, x, y + 6 + breath, 11, 13, outline);
+    px(ctx, x + 1, y + 7 + breath, 9, 11, main);
+    px(ctx, x + 8, y + 7 + breath, 2, 11, bright);
     px(ctx, x + 1, y + 13 + breath, 9, 2, trim); // sash
-    // Period prop
     if (isBlue) {
       px(ctx, x + 10, y + 11 + breath, 3, 2, '#f6e4bc'); // bamboo scroll
     } else {
-      px(ctx, x - 2, y + 4 + breath, 2, 11, '#94a3b8'); // dadao blade over shoulder
-      px(ctx, x - 2, y + 14 + breath, 2, 2, '#ffd859');
+      px(ctx, x - 2, y + 3 + breath, 2, 11, '#dce3d5'); // dadao blade over shoulder
+      px(ctx, x - 2, y + 13 + breath, 2, 2, '#ffd859');
     }
   } else if (eraIndex === 1) {
     // 1919 Republic / May 4th: Zhongshan scholar jacket + pockets + banner staff
-    px(ctx, x, y + 7 + breath, 11, 10, outline);
-    px(ctx, x + 1, y + 8 + breath, 9, 8, main);
-    px(ctx, x + 8, y + 8 + breath, 2, 8, bright);
-    px(ctx, x + 3, y + 8 + breath, 5, 1, '#f8fafc'); // crisp collar
-    px(ctx, x + 2, y + 12 + breath, 2, 2, deep);
-    px(ctx, x + 6, y + 12 + breath, 2, 2, deep);
+    px(ctx, x, y + 7 + breath, 11, 9, outline);
+    px(ctx, x + 1, y + 8 + breath, 9, 7, main);
+    px(ctx, x + 8, y + 8 + breath, 2, 7, bright);
+    px(ctx, x + 3, y + 8 + breath, 5, 1, '#f8fafc');
+    px(ctx, x + 2, y + 11 + breath, 2, 2, deep);
+    px(ctx, x + 6, y + 11 + breath, 2, 2, deep);
     if (!isBlue) {
-      // May 4th banner pole fluttering in sunrise breeze
       px(ctx, x + 11, y - 5, 1, 26, '#e2e8f0');
       px(ctx, x + 12, y - 4, 8, 5, '#d93829');
       px(ctx, x + 14 + (scarfWave1 > 0 ? 1 : 0), y - 2, 4, 1, '#ffd859');
     }
   } else if (eraIndex === 2) {
     // 1935 Long March: Quilted mountain winter greatcoat + warm lantern / walking staff
-    px(ctx, x - 1, y + 6 + breath, 13, 13, outline);
-    px(ctx, x, y + 7 + breath, 11, 11, deep);
-    px(ctx, x + 2, y + 7 + breath, 7, 11, main);
-    px(ctx, x + 9, y + 7 + breath, 2, 11, bright);
-    px(ctx, x, y + 12 + breath, 11, 2, '#5c3a21'); // leather mountain belt
+    px(ctx, x - 1, y + 6 + breath, 13, 12, outline);
+    px(ctx, x, y + 7 + breath, 11, 10, deep);
+    px(ctx, x + 2, y + 7 + breath, 7, 10, main);
+    px(ctx, x + 9, y + 7 + breath, 2, 10, bright);
+    px(ctx, x, y + 12 + breath, 11, 2, '#5c3a21');
     if (isBlue) {
-      px(ctx, x + 11, y + 4, 1, 17, '#784421'); // alpine walking staff
+      px(ctx, x + 11, y + 4, 1, 17, '#784421');
     } else {
-      px(ctx, x + 10, y + 12 + breath, 3, 4, '#f97316'); // glowing camp lantern
+      px(ctx, x + 10, y + 12 + breath, 3, 4, '#f97316');
       px(ctx, x + 11, y + 13 + breath, 1, 2, '#fef08a');
     }
   } else if (eraIndex === 3) {
     // 1949 Campo e Forja: Rolled-sleeve rural tunic (Blue) / Forge apron & hammer (Red)
-    px(ctx, x, y + 7 + breath, 11, 10, outline);
-    px(ctx, x + 1, y + 8 + breath, 9, 8, main);
-    px(ctx, x + 8, y + 8 + breath, 2, 8, bright);
+    px(ctx, x, y + 7 + breath, 11, 9, outline);
+    px(ctx, x + 1, y + 8 + breath, 9, 7, main);
+    px(ctx, x + 8, y + 8 + breath, 2, 7, bright);
     if (isBlue) {
-      px(ctx, x + 2, y + 13 + breath, 7, 3, '#c99e63'); // rice sheaf sash
+      px(ctx, x + 2, y + 12 + breath, 7, 3, '#c99e63');
     } else {
-      px(ctx, x + 2, y + 9 + breath, 6, 8, '#3f2e26'); // leather blacksmith apron
-      px(ctx, x - 2, y + 4 + breath, 2, 9, '#784421'); // forge hammer
+      px(ctx, x + 2, y + 9 + breath, 6, 7, '#3f2e26');
+      px(ctx, x - 2, y + 4 + breath, 2, 9, '#784421');
       px(ctx, x - 4, y + 3 + breath, 5, 3, '#94a3b8');
     }
   } else if (eraIndex === 4) {
     // 1971 Memory Guardians: Scholarly trenchcoat + book satchel / archival box
-    px(ctx, x, y + 6 + breath, 11, 13, outline);
-    px(ctx, x + 1, y + 7 + breath, 9, 11, deep);
-    px(ctx, x + 3, y + 7 + breath, 7, 11, main);
-    px(ctx, x + 8, y + 7 + breath, 2, 11, bright);
-    px(ctx, x + 1, y + 8 + breath, 2, 7, '#a16207'); // satchel strap
+    px(ctx, x, y + 6 + breath, 11, 12, outline);
+    px(ctx, x + 1, y + 7 + breath, 9, 10, deep);
+    px(ctx, x + 3, y + 7 + breath, 7, 10, main);
+    px(ctx, x + 8, y + 7 + breath, 2, 10, bright);
+    px(ctx, x + 1, y + 8 + breath, 2, 7, '#a16207');
     if (isBlue) {
-      px(ctx, x + 10, y + 12 + breath, 3, 4, '#f6e4bc'); // saved codex book
+      px(ctx, x + 10, y + 12 + breath, 3, 4, '#f6e4bc');
     } else {
-      px(ctx, x + 9, y + 11 + breath, 4, 4, '#d97706'); // archive case
+      px(ctx, x + 9, y + 11 + breath, 4, 4, '#d97706');
     }
   } else if (eraIndex === 5) {
     // 1988 Coastal Reform: Crisp modern architect blazer / port engineer safety vest
-    px(ctx, x, y + 7 + breath, 11, 10, outline);
-    px(ctx, x + 1, y + 8 + breath, 9, 8, main);
-    px(ctx, x + 8, y + 8 + breath, 2, 8, bright);
+    px(ctx, x, y + 7 + breath, 11, 9, outline);
+    px(ctx, x + 1, y + 8 + breath, 9, 7, main);
+    px(ctx, x + 8, y + 8 + breath, 2, 7, bright);
     if (isBlue) {
-      px(ctx, x + 4, y + 8 + breath, 3, 7, '#f1f5f9'); // crisp shirt
-      px(ctx, x + 10, y + 11 + breath, 4, 2, '#e0f2fe'); // rolled blueprints
+      px(ctx, x + 4, y + 8 + breath, 3, 7, '#f1f5f9');
+      px(ctx, x + 10, y + 11 + breath, 4, 2, '#e0f2fe');
     } else {
-      px(ctx, x + 2, y + 9 + breath, 7, 6, '#f59e0b'); // reflective port vest
+      px(ctx, x + 2, y + 9 + breath, 7, 6, '#f59e0b');
       px(ctx, x + 2, y + 11 + breath, 7, 1, '#fef08a');
     }
   } else {
     // 2035 Horizon: Sleek Neo-Imperial Cyber-Hanfu cloak with luminous jade / crimson-gold holo-trim
-    px(ctx, x - 1, y + 6 + breath, 13, 14, outline);
-    px(ctx, x, y + 7 + breath, 11, 12, main);
-    px(ctx, x + 8, y + 7 + breath, 3, 12, bright);
-    px(ctx, x, y + 16 + breath, 11, 2, trim); // glowing cyber hem
-    px(ctx, x + 9, y + 8 + breath, 1, 9, '#fffdf0'); // luminous trim line
-    // Floating micro-holo spark beside shoulder
+    px(ctx, x - 1, y + 6 + breath, 13, 13, outline);
+    px(ctx, x, y + 7 + breath, 11, 11, main);
+    px(ctx, x + 8, y + 7 + breath, 3, 11, bright);
+    px(ctx, x, y + 15 + breath, 11, 2, trim);
+    px(ctx, x + 9, y + 8 + breath, 1, 8, '#fffdf0');
     px(ctx, x + 12, y + 6 + Math.round(Math.sin(time * 4) * 1.5), 2, 2, trim);
   }
 
-  // Expressive Minish Cap / Toon Link head & profile gazing right toward the rising sun
-  px(ctx, x + 1, y - 1 + breath, 9, 8, outline);
-  px(ctx, x + 2, y + breath, 7, 6, skin);
-  // Warm golden sunlight rim on sun-facing right side of face + expressive Toon eye (white sclera + pupil)
-  px(ctx, x + 8, y + breath, 1, 6, sunRim);
-  px(ctx, x + 5, y + 3 + breath, 2, 2, '#ffffff');
-  px(ctx, x + 6, y + 3 + breath, 1, 2, '#14111f');
-  px(ctx, x + 6, y + 5 + breath, 1, 1, '#ff9e8a'); // subtle rosy cheek
-  // Voluminous Toon hair & era headwear
-  px(ctx, x + 1, y - 1 + breath, 8, 3, hair);
-  px(ctx, x + 1, y + 1 + breath, 3, 5, hair);
+  // Youthful arm detail along torso side
+  px(ctx, x + 4, y + 9 + breath, 4, 5, outline);
+  px(ctx, x + 5, y + 10 + breath, 2, 3, skin);
+  px(ctx, x + 5, y + 10 + breath, 1, 2, skinHi);
+
+  // Young Chinese Expressive Profile (clean refined features, sleek dark eyes & jet-black hair!)
+  px(ctx, x + 1, y - 3 + breath, 10, 10, outline);
+  px(ctx, x + 2, y - 2 + breath, 8, 8, skin);
+  px(ctx, x + 2, y + 3 + breath, 3, 3, skinShade); // soft cheek shadow
+  px(ctx, x + 8, y - 1 + breath, 2, 6, skinHi);
+  px(ctx, x + 9, y + 2 + breath, 1, 1, sunRim); // subtle sunlit nose tip
+  px(ctx, x + 7, y + 1 + breath, 2, 2, outline); // sleek dark East Asian eye
+  px(ctx, x + 8, y + 1 + breath, 1, 1, '#fffdf4'); // crisp catchlight
+  px(ctx, x + 7, y + 4 + breath, 2, 1, skinShade); // serene youthful expression
+
+  // Sleek layered jet-black hair with cool sheen
+  px(ctx, x + 1, y - 3 + breath, 9, 3, hair);
+  px(ctx, x + 3, y - 3 + breath, 5, 1, hairHi);
+  px(ctx, x + 1, y + breath, 3, 5, hairShade);
 
   if (eraIndex === 0) {
-    // Qing silk skullcap / flowing hair ribbon
-    px(ctx, x + 2, y - 1 + breath, 6, 2, deep);
-    px(ctx, x, y + 5 + breath, 2, 4, hair); // braid trailing behind
+    px(ctx, x + 2, y - 3 + breath, 7, 2, deep);
+    px(ctx, x - 1, y + 5 + breath, 2, 4, hairShade);
   } else if (eraIndex === 1) {
-    // 1919 peaked student cap
-    px(ctx, x + 1, y - 1 + breath, 8, 2, deep);
-    px(ctx, x + 8, y + breath, 3, 1, outline);
+    px(ctx, x + 1, y - 3 + breath, 9, 2, deep);
+    px(ctx, x + 9, y - 2 + breath, 3, 1, outline);
   } else if (eraIndex === 2) {
-    // 1935 mountain conical / snow cap
-    px(ctx, x - 1, y + breath, 13, 2, isBlue ? '#c99e63' : '#4a5568');
-    px(ctx, x + 2, y - 2 + breath, 7, 2, isBlue ? '#a67a3d' : '#64748b');
+    px(ctx, x - 1, y - 2 + breath, 14, 2, isBlue ? '#c99e63' : '#4a5568');
+    px(ctx, x + 2, y - 4 + breath, 8, 2, isBlue ? '#a67a3d' : '#64748b');
   } else if (eraIndex === 3) {
-    // 1949 wide straw hat (Blue) / steelworker cap (Red)
     if (isBlue) {
-      px(ctx, x - 2, y + breath, 15, 2, '#e6b85c');
-      px(ctx, x + 1, y - 2 + breath, 9, 2, '#c99238');
+      px(ctx, x - 2, y - 2 + breath, 16, 2, '#e6b85c');
+      px(ctx, x + 2, y - 4 + breath, 8, 2, '#c99238');
     } else {
-      px(ctx, x + 1, y - 1 + breath, 9, 2, '#731919');
-      px(ctx, x + 4, y - 1 + breath, 3, 1, '#ffd859');
+      px(ctx, x + 1, y - 3 + breath, 9, 2, '#731919');
+      px(ctx, x + 5, y - 3 + breath, 3, 1, '#ffd859');
     }
   } else if (eraIndex === 4) {
-    // 1971 scholar headband / spectacles glint
-    px(ctx, x + 7, y + 3 + breath, 2, 1, '#e0f2fe');
+    px(ctx, x + 8, y + 1 + breath, 2, 1, '#e0f2fe');
   } else if (eraIndex === 5) {
-    // 1988 modern hair (Blue) / yellow coastal hard hat (Red)
     if (!isBlue) {
-      px(ctx, x, y - 2 + breath, 11, 3, '#facc15');
-      px(ctx, x + 9, y + breath, 3, 1, '#eab308');
+      px(ctx, x, y - 4 + breath, 11, 3, '#facc15');
+      px(ctx, x + 9, y - 2 + breath, 3, 1, '#eab308');
     } else {
-      px(ctx, x + 2, y - 1 + breath, 7, 2, '#2884bf');
+      px(ctx, x + 2, y - 3 + breath, 7, 2, '#2884bf');
     }
   } else {
-    // 2035 glowing jade/gold cyber headband & visor glint
-    px(ctx, x + 1, y + 1 + breath, 9, 1, trim);
-    px(ctx, x + 7, y + 3 + breath, 2, 1, '#5eead4');
+    px(ctx, x + 1, y - 1 + breath, 9, 1, trim);
+    px(ctx, x + 8, y + 1 + breath, 2, 1, '#5eead4');
   }
 
-  // Signature fluttering scarf trailing to the left in the morning wind (always identifies Blue & Red!)
-  px(ctx, x + 1, y + 6 + breath, 8, 2, bright);
-  px(ctx, x - 4, y + 6 + breath + scarfWave1, 5, 2, bright);
-  px(ctx, x - 8, y + 7 + breath + scarfWave2, 5, 2, main);
-  px(ctx, x - 11, y + 8 + breath + scarfWave2, 3, 1, trim);
+  // Iconic Metal Slug headband + twin fluttering bandana tails trailing in the sunrise wind!
+  px(ctx, x + 1, y - 1 + breath, 9, 2, bright);
+  px(ctx, x - 4, y - 1 + breath + scarfWave1, 5, 2, bright);
+  px(ctx, x - 8, y + breath + scarfWave2, 5, 2, main);
+  px(ctx, x - 10, y + 1 + breath + scarfWave2, 3, 1, trim);
 }
 
 /**

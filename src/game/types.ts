@@ -407,6 +407,8 @@ export interface PlayerState {
   scaleX: number;
   scaleY: number;
   walkDist: number;
+  animTimer: number;
+  walkFrame: number;
   scarfPoints: Array<{ x: number; y: number }>;
   afterimages: Array<{ x: number; y: number; facing: 1 | -1; stance: Stance; alpha: number }>;
   dead: boolean;
@@ -428,6 +430,9 @@ export interface Particle {
   gravity: number;
   drag?: number;
   expandRate?: number;
+  stanceTag?: Stance;
+  pivotLocked?: boolean;
+  pivotOffsetY?: number;
   kind: 'spark' | 'smoke' | 'snow' | 'petal' | 'shard' | 'ring' | 'diamond' | 'slash';
 }
 
@@ -508,6 +513,7 @@ export interface HudSnapshot {
   elapsedTime: number;
   progressPct: number;
   highestUnlockedStage: StageId;
+  completedStageIds: StageId[];
   muted: boolean;
   pickupToast: { title: string; subtitle: string; accent: string } | null;
   activeScroll: HistoricalScrollData | null;

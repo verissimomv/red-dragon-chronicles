@@ -2,8 +2,47 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT_BACKGROUNDS, computeParallaxOffset, getActBackground } from './backgrounds';
 import { BOSS_THEMES, getBossTheme } from './bossThemes';
+import {
+  CHIBI_HERO_PALETTES,
+  CHIBI_PROPORTIONS,
+  computeChibiPoseKinematics,
+} from './chibiHero';
 import { ENDING_ERAS, ENDING_TIMELINE, evaluateEndingState, lerpHexColor } from './endingTimeline';
+import {
+  STANCE_BURST_PALETTES,
+  createCombatImpactBurst,
+  createLandingImpactBurst,
+  createStanceSwitchBurst,
+  getPlayerPivotPoint,
+  getSurfaceImpactColors,
+} from './impactParticles';
 import { HISTORICAL_SCROLLS } from './historicalScrolls';
+import {
+  ATTACK_EFFECT_FRAMES,
+  CANNON_ARTILLERY_FRAMES,
+  HERO_FRAMES,
+  HERO_PALETTES,
+  HOVER_DRONE_FRAMES,
+  REBEL_SOLDIER_FRAMES,
+  SHIELD_TROOPER_FRAMES,
+  getRebelPalette,
+  selectAttackEffectKey,
+  selectHeroPose,
+  type SpriteMatrix,
+  type SpritePalette,
+} from './metalSlugSprites';
+import {
+  BLUE_BURST_RING_FRAMES,
+  DEBRIS_SHARD_FRAMES,
+  DIAMOND_CRYSTAL_FRAMES,
+  DUST_SMOKE_FRAMES,
+  RED_BURST_RING_FRAMES,
+  SLASH_FRAMES,
+  SPARK_FRAMES,
+  computeParticleSquashStretch,
+  getParticleFrameIndex,
+  type ParticleSpriteMatrix,
+} from './particleSprites';
 import { STAGE_META, buildStage } from './levels';
 import {
   HISTORICAL_CROSSROADS,
@@ -11,6 +50,17 @@ import {
   NARRATIVE_CUTSCENES,
   computeGovernanceModifiers,
 } from './narrative';
+import {
+  MAP_VIEWBOX_HEIGHT,
+  MAP_VIEWBOX_WIDTH,
+  STAGE_MAP_COORDS,
+  buildHistoricalMapNodes,
+  buildOpeningPanWaypoints,
+  buildRouteSegments,
+  computeClampedCameraForPoint,
+  computeJourneyProgressSummary,
+  evaluateOpeningCameraPan,
+} from './stageMap';
 import { classifyViewportLayout, computeCanvasMetrics } from './viewport';
 import { HISTORICAL_WEAPONS } from './weapons';
 import {
@@ -700,7 +750,543 @@ test('Pixel-art sunrise ending timeline steps through all 7 eras, triggers trans
   assert.notEqual(chainedColor, '#000000');
 });
 
+test('Impact particle bursts differentiate Blue vs Red stance switch, scale landing dust by fall velocity & surface, and cover combat impacts', () => {
+  // 1. Stance-switch bursts emit color-coded Jade-green (Ordem Jade) & Crimson-red (Ruptura Carmim) at exact player pivot
+  const pivotPlayer = createInitialPlayer(184, 256);
+  const pivot = getPlayerPivotPoint(pivotPlayer);
+  assert.equal(pivot.x, pivotPlayer.x + pivotPlayer.w * 0.5);
+  assert.equal(pivot.y, pivotPlayer.y + pivotPlayer.h);
 
+  const jadeBurst = createStanceSwitchBurst(pivot.x, pivot.y, 'blue');
+  const crimsonBurst = createStanceSwitchBurst(pivot.x, pivot.y, 'red');
+  assert.ok(jadeBurst.length >= 18, 'Ordem Jade stance burst should have multi-layer pivot particles');
+  assert.ok(crimsonBurst.length >= 18, 'Ruptura Carmim stance burst should have multi-layer pivot particles');
 
+  const jadeRings = jadeBurst.filter((p) => p.kind === 'ring');
+  const crimsonRings = crimsonBurst.filter((p) => p.kind === 'ring');
+  assert.equal(jadeRings.length, 3, 'Ordem Jade emits 2 core rings + 1 ground-pivot ripple');
+  assert.equal(crimsonRings.length, 3, 'Ruptura Carmim emits 2 core rings + 1 ground-pivot ripple');
+  assert.equal(jadeRings[0].color, STANCE_BURST_PALETTES.blue.primary);
+  assert.equal(crimsonRings[0].color, STANCE_BURST_PALETTES.red.primary);
+  assert.equal(STANCE_BURST_PALETTES.blue.primary, '#10b981');
+  assert.equal(STANCE_BURST_PALETTES.red.primary, '#dc2626');
+  assert.ok(jadeRings.every((r) => r.pivotLocked && r.stanceTag === 'blue' && r.x === pivot.x));
+  assert.ok(crimsonRings.every((r) => r.pivotLocked && r.stanceTag === 'red' && r.x === pivot.x));
+  const jadeGroundRipple = jadeRings.find((r) => r.pivotOffsetY === 0);
+  assert.ok(jadeGroundRipple && jadeGroundRipple.y === pivot.y, 'Ground ripple locks strictly at player bottom-center pivot');
+  assert.ok((crimsonRings[0].expandRate ?? 0) > (jadeRings[0].expandRate ?? 0), 'Crimson burst expands faster than Jade');
+
+  assert.ok(jadeBurst.some((p) => p.kind === 'diamond'), 'Ordem Jade emits crystalline Jade-green diamonds');
+  assert.ok(crimsonBurst.some((p) => p.kind === 'slash'), 'Ruptura Carmim emits explosive Crimson-red slashes');
+
+  const rippleSquash = computeParticleSquashStretch({
+    active: true,
+    x: pivot.x,
+    y: pivot.y,
+    vx: 0,
+    vy: 0,
+    size: 16,
+    color: STANCE_BURST_PALETTES.blue.accent,
+    alpha: 1,
+    life: 0.35,
+    maxLife: 0.42,
+    gravity: 0,
+    stanceTag: 'blue',
+    pivotLocked: true,
+    pivotOffsetY: 0,
+    kind: 'ring',
+  });
+  assert.ok(rippleSquash.scaleX > rippleSquash.scaleY * 2, 'Ground-pivot ripple squashes flat on floor plane');
+
+  // 2. Landing dust scales with fall velocity and tints to platform surface
+  const lightLand = createLandingImpactBurst(150, 400, 160, 'wood_pier');
+  const heavyLand = createLandingImpactBurst(150, 400, 680, 'rice_terrace');
+  assert.ok(heavyLand.length > lightLand.length, 'Heavy landing emits more puffs & debris than light hop');
+  assert.ok(heavyLand.some((p) => p.kind === 'ring'), 'Heavy landing adds ground impact shockwave ring');
+  assert.ok(lightLand.some((p) => p.vx < 0) && lightLand.some((p) => p.vx > 0), 'Landing dust fans symmetrically left and right');
+  assert.notEqual(getSurfaceImpactColors('rice_terrace').accent, getSurfaceImpactColors('snow_rock').accent);
+
+  // 3. stepPlayerPhysics reports landingSpeed and landingPlatformKind on landing
+  const jumper = createInitialPlayer(140, 310);
+  jumper.vy = 520;
+  const terrace: Platform = {
+    id: 'rt-1',
+    kind: 'rice_terrace',
+    x: 0,
+    y: 400,
+    w: 600,
+    h: 50,
+    originX: 0,
+    originY: 400,
+  };
+  let landedEvent = null;
+  for (let i = 0; i < 6; i++) {
+    const step = stepPlayerPhysics(jumper, emptyInput(), [terrace], 0.025, 2000, 0, () => 1);
+    if (step.events.landed) {
+      landedEvent = step.events;
+      break;
+    }
+  }
+  assert.ok(landedEvent !== null, 'Falling player should emit landed event');
+  assert.ok(landedEvent.landingSpeed >= 520);
+  assert.equal(landedEvent.landingPlatformKind, 'rice_terrace');
+
+  // 4. All combat impact variants emit valid non-empty bursts
+  for (const variant of [
+    'enemy_hit',
+    'enemy_ko',
+    'shield_break',
+    'player_hurt',
+    'boss_hit',
+    'boss_slam',
+    'wall_break',
+    'weapon_swing',
+  ] as const) {
+    const burst = createCombatImpactBurst(300, 260, variant, { dir: 1, heavy: true });
+    assert.ok(burst.length >= 6, `Combat variant ${variant} should emit rich particle burst`);
+    assert.ok(burst.every((p) => p.maxLife > 0 && Number.isFinite(p.vx) && Number.isFinite(p.vy)));
+  }
+});
+
+test('Metal Slug pixel-art sprites keep grounded foot alignment, young Chinese hero palettes, and coherent attack animations', () => {
+  const getLowestDrawnRow = (mat: SpriteMatrix): number => {
+    for (let r = mat.rows.length - 1; r >= 0; r--) {
+      if (/[^.\s]/.test(mat.rows[r])) return r;
+    }
+    return -1;
+  };
+
+  const assertMatrixGroup = (
+    groupName: string,
+    frames: Record<string, SpriteMatrix>,
+    palette: SpritePalette,
+    minPixels = 100
+  ) => {
+    const entries = Object.entries(frames);
+    assert.ok(entries.length > 0, `${groupName} should have frames`);
+    for (const [poseName, mat] of entries) {
+      assert.equal(mat.rows.length, mat.height, `${groupName}.${poseName} row count mismatch`);
+      let drawnPixels = 0;
+      for (let r = 0; r < mat.rows.length; r++) {
+        const row = mat.rows[r];
+        assert.equal(
+          row.length,
+          mat.width,
+          `${groupName}.${poseName} row ${r} has length ${row.length}, expected ${mat.width}`
+        );
+        for (let c = 0; c < row.length; c++) {
+          const ch = row[c];
+          if (ch === '.' || ch === ' ') continue;
+          assert.ok(
+            palette[ch],
+            `${groupName}.${poseName} uses unmapped palette token '${ch}' at (${c},${r})`
+          );
+          drawnPixels++;
+        }
+      }
+      assert.ok(drawnPixels >= minPixels, `${groupName}.${poseName} has only ${drawnPixels} drawn pixels`);
+    }
+  };
+
+  assertMatrixGroup('HERO_FRAMES(blue)', HERO_FRAMES, HERO_PALETTES.blue, 140);
+  assertMatrixGroup('HERO_FRAMES(red)', HERO_FRAMES, HERO_PALETTES.red, 140);
+  assertMatrixGroup('HERO_FRAMES(flash)', HERO_FRAMES, HERO_PALETTES.flash, 140);
+  assertMatrixGroup('ATTACK_EFFECT_FRAMES(blue)', ATTACK_EFFECT_FRAMES, HERO_PALETTES.blue, 24);
+  assertMatrixGroup('ATTACK_EFFECT_FRAMES(red)', ATTACK_EFFECT_FRAMES, HERO_PALETTES.red, 24);
+
+  const rebelPal = getRebelPalette(0, false);
+  assertMatrixGroup('REBEL_SOLDIER_FRAMES', REBEL_SOLDIER_FRAMES, rebelPal, 140);
+  assertMatrixGroup('SHIELD_TROOPER_FRAMES', SHIELD_TROOPER_FRAMES, rebelPal, 140);
+  assertMatrixGroup('HOVER_DRONE_FRAMES', HOVER_DRONE_FRAMES, rebelPal, 120);
+  assertMatrixGroup('CANNON_ARTILLERY_FRAMES', CANNON_ARTILLERY_FRAMES, rebelPal, 120);
+
+  // Strict foot-baseline grounding invariant: zero leg floating or vertical pop across grounded poses!
+  for (const pose of [
+    'idle_0',
+    'idle_1',
+    'run_0',
+    'run_1',
+    'run_2',
+    'run_3',
+    'run_4',
+    'run_5',
+    'dash',
+    'strike_windup',
+    'strike_follow',
+    'ranged_fire',
+  ] as const) {
+    assert.equal(
+      getLowestDrawnRow(HERO_FRAMES[pose]),
+      30,
+      `Grounded hero pose '${pose}' must plant supporting boot on exact row 30`
+    );
+  }
+  // Idle must stand vertically with TWO separate grounded boot clusters symmetrically under the torso
+  const idleSoleRow = HERO_FRAMES.idle_0.rows[30];
+  const bootClusters = idleSoleRow.match(/K+/g) ?? [];
+  assert.equal(bootClusters.length, 2, 'Idle pose must have both boots planted separately on ground row 30');
+  for (const pose of ['idle', 'run_0', 'run_1', 'telegraph'] as const) {
+    assert.equal(
+      getLowestDrawnRow(REBEL_SOLDIER_FRAMES[pose]),
+      29,
+      `Grounded rebel pose '${pose}' must plant supporting boot on exact row 29`
+    );
+  }
+
+  // Young Chinese hero identity: consistent dark hair across Blue & Red stances + distinct stance vest/bandana!
+  assert.equal(HERO_PALETTES.blue.h, HERO_PALETTES.red.h);
+  assert.equal(HERO_PALETTES.blue.s, HERO_PALETTES.red.s);
+  assert.notEqual(HERO_PALETTES.blue.v, HERO_PALETTES.red.v);
+  assert.notEqual(HERO_PALETTES.blue.b, HERO_PALETTES.red.b);
+
+  // Coherent 6-frame run cycle, aerial jump/fall, immediate ground return, & attack poses
+  const p = createInitialPlayer(100, 300);
+  p.grounded = true;
+  p.vx = 0;
+  assert.match(selectHeroPose(p, 0.2), /^idle_/);
+  p.vx = 180;
+  const seenRunPoses = new Set<string>();
+  for (let step = 0; step < 6; step++) {
+    p.walkDist = step * 10;
+    seenRunPoses.add(selectHeroPose(p, 0.2));
+  }
+  assert.equal(seenRunPoses.size, 6, 'Run cycle must cycle through all 6 distinct run frames');
+  p.grounded = false;
+  p.vy = -240;
+  assert.equal(selectHeroPose(p, 0.2), 'jump_up');
+  p.vy = 260;
+  assert.equal(selectHeroPose(p, 0.2), 'jump_fall');
+  // Returning to ground with vx=0 snaps immediately back to idle (never frozen in jump!)
+  p.grounded = true;
+  p.vx = 0;
+  p.vy = 0;
+  assert.match(selectHeroPose(p, 0.2), /^idle_/);
+  p.attackTimer = 0.2;
+  assert.equal(selectHeroPose(p, 0.2), 'strike_windup');
+  assert.equal(selectAttackEffectKey(null, 0, 0.2, 'red'), 'red_slash_0');
+  p.attackTimer = 0.08;
+  assert.equal(selectHeroPose(p, 0.2), 'strike_follow');
+  assert.equal(selectAttackEffectKey(null, 0, 0.08, 'red'), 'red_slash_1');
+  p.weapon = 'shenzhen_emitter';
+  p.weaponAnimTimer = 0.2;
+  assert.equal(selectHeroPose(p, 0.2), 'ranged_fire');
+  assert.equal(selectAttackEffectKey('shenzhen_emitter', 0.2, 0.2, 'blue'), 'emitter_0');
+  p.dashTimer = 0.1;
+  assert.equal(selectHeroPose(p, 0.2), 'dash');
+  p.hitFlash = 0.1;
+  assert.equal(selectHeroPose(p, 0.2), 'hurt');
+});
+
+test('Pixel-art particle sprite module cycles frames across lifecycle and computes coherent squash-and-stretch', () => {
+  const validTokens = new Set(['K', 'W', 'C', 'S', '.', ' ']);
+  const groups: Array<[string, readonly ParticleSpriteMatrix[]]> = [
+    ['DUST_SMOKE_FRAMES', DUST_SMOKE_FRAMES],
+    ['SPARK_FRAMES', SPARK_FRAMES],
+    ['SLASH_FRAMES', SLASH_FRAMES],
+    ['DIAMOND_CRYSTAL_FRAMES', DIAMOND_CRYSTAL_FRAMES],
+    ['DEBRIS_SHARD_FRAMES', DEBRIS_SHARD_FRAMES],
+    ['BLUE_BURST_RING_FRAMES', BLUE_BURST_RING_FRAMES],
+    ['RED_BURST_RING_FRAMES', RED_BURST_RING_FRAMES],
+  ];
+
+  for (const [name, seq] of groups) {
+    assert.ok(seq.length >= 3, `${name} should have at least 3 animation frames`);
+    for (let i = 0; i < seq.length; i++) {
+      const m = seq[i];
+      assert.equal(m.rows.length, m.height, `${name}[${i}] height mismatch`);
+      let lit = 0;
+      for (let r = 0; r < m.rows.length; r++) {
+        assert.equal(m.rows[r].length, m.width, `${name}[${i}] row ${r} width mismatch`);
+        for (const ch of m.rows[r]) {
+          assert.ok(validTokens.has(ch), `${name}[${i}] invalid token '${ch}'`);
+          if (ch !== '.' && ch !== ' ') lit++;
+        }
+      }
+      assert.ok(lit >= 12, `${name}[${i}] should draw visible pixels`);
+    }
+  }
+
+  // Lifecycle frame cycling advances monotonically 0 -> 1 -> 2 -> 3
+  assert.equal(getParticleFrameIndex(1.0, 1.0, 4), 0);
+  assert.equal(getParticleFrameIndex(0.7, 1.0, 4), 1);
+  assert.equal(getParticleFrameIndex(0.4, 1.0, 4), 2);
+  assert.equal(getParticleFrameIndex(0.05, 1.0, 4), 3);
+
+  // Horizontal landing dust squashes wider than tall; fast slash stretches along velocity!
+  const landingDust = computeParticleSquashStretch({
+    active: true,
+    x: 100,
+    y: 400,
+    vx: 140,
+    vy: -20,
+    size: 8,
+    color: '#fff',
+    alpha: 1,
+    life: 0.3,
+    maxLife: 0.4,
+    gravity: 0,
+    kind: 'smoke',
+  });
+  assert.ok(landingDust.scaleX > landingDust.scaleY, 'Horizontal landing dust should squash wider than tall');
+
+  const fastSlash = computeParticleSquashStretch({
+    active: true,
+    x: 100,
+    y: 300,
+    vx: 300,
+    vy: 0,
+    size: 8,
+    color: '#ff6b54',
+    alpha: 1,
+    life: 0.25,
+    maxLife: 0.3,
+    gravity: 0,
+    kind: 'slash',
+  });
+  assert.ok(fastSlash.scaleX > 1.3 && fastSlash.scaleY < 1, 'Fast slash should stretch along travel axis');
+
+  const burstRing = computeParticleSquashStretch({
+    active: true,
+    x: 100,
+    y: 300,
+    vx: 0,
+    vy: 0,
+    size: 20,
+    color: '#29b6f6',
+    alpha: 1,
+    life: 0.44,
+    maxLife: 0.45,
+    gravity: 0,
+    kind: 'ring',
+  });
+  assert.ok(burstRing.scaleX > burstRing.scaleY, 'Stance burst ring should squash briefly at ignition');
+});
+
+test('Historical interactive map models all 7 Acts, highlights current frontier vs completed replayable stages, and tracks route/scroll progress', () => {
+  // 1. All 7 coordinates sit safely inside the 920x420 cartographic viewBox
+  for (const id of [0, 1, 2, 3, 4, 5, 6] as const) {
+    const c = STAGE_MAP_COORDS[id];
+    assert.ok(c.x > 60 && c.x < MAP_VIEWBOX_WIDTH - 60, `Act ${id + 1} x=${c.x} must stay inside safe map margin`);
+    assert.ok(c.y > 60 && c.y < MAP_VIEWBOX_HEIGHT - 60, `Act ${id + 1} y=${c.y} must stay inside safe map margin`);
+    assert.ok(c.regionName.length > 3);
+  }
+
+  // 2. Fresh save on Title Screen: Act I current & playable, 0 completed, Acts II-VII locked
+  const freshNodes = buildHistoricalMapNodes({
+    currentStageId: 0,
+    highestUnlockedStage: 0,
+    completedStageIds: [],
+    collectedScrollIds: [],
+    isPlaying: false,
+  });
+  assert.equal(freshNodes.length, 7);
+  assert.equal(freshNodes[0].status, 'current');
+  assert.equal(freshNodes[0].playable, true);
+  assert.equal(freshNodes[0].isCompleted, false);
+  assert.equal(freshNodes[0].isReplayable, false);
+  for (let i = 1; i < 7; i++) {
+    assert.equal(freshNodes[i].status, 'locked');
+    assert.equal(freshNodes[i].playable, false);
+  }
+  const freshSummary = computeJourneyProgressSummary(freshNodes);
+  assert.equal(freshSummary.completedCount, 0);
+  assert.equal(freshSummary.unlockedCount, 1);
+  assert.equal(freshSummary.percentComplete, 0);
+  assert.equal(freshSummary.totalScrolls, 21);
+
+  // 3. Mid-campaign (Acts I-III completed, Act IV unlocked frontier, 5 scrolls collected)
+  const midNodes = buildHistoricalMapNodes({
+    currentStageId: 0,
+    highestUnlockedStage: 3,
+    completedStageIds: [0, 1, 2],
+    collectedScrollIds: [
+      HISTORICAL_SCROLLS[0][0].id,
+      HISTORICAL_SCROLLS[0][1].id,
+      HISTORICAL_SCROLLS[1][0].id,
+      HISTORICAL_SCROLLS[1][1].id,
+      HISTORICAL_SCROLLS[2][0].id,
+    ],
+    isPlaying: false,
+  });
+  assert.equal(midNodes[0].status, 'completed');
+  assert.equal(midNodes[0].isReplayable, true);
+  assert.equal(midNodes[0].scrollsCollected, 2);
+  assert.equal(midNodes[1].status, 'completed');
+  assert.equal(midNodes[1].isReplayable, true);
+  assert.equal(midNodes[1].scrollsCollected, 2);
+  assert.equal(midNodes[2].status, 'completed');
+  assert.equal(midNodes[2].scrollsCollected, 1);
+  assert.equal(midNodes[3].status, 'current');
+  assert.equal(midNodes[3].playable, true);
+  assert.equal(midNodes[3].isCompleted, false);
+  assert.equal(midNodes[4].status, 'locked');
+
+  const midSummary = computeJourneyProgressSummary(midNodes);
+  assert.equal(midSummary.completedCount, 3);
+  assert.equal(midSummary.unlockedCount, 4);
+  assert.equal(midSummary.percentComplete, 43);
+  assert.equal(midSummary.totalScrollsCollected, 5);
+
+  const midRoutes = buildRouteSegments(midNodes);
+  assert.equal(midRoutes.length, 6);
+  assert.equal(midRoutes[0].state, 'traversed'); // I -> II
+  assert.equal(midRoutes[1].state, 'traversed'); // II -> III
+  assert.equal(midRoutes[2].state, 'traversed'); // III -> IV (IV unlocked & III completed)
+  assert.equal(midRoutes[3].state, 'active');    // IV (current) -> V
+  assert.equal(midRoutes[4].state, 'locked');    // V -> VI
+  assert.equal(midRoutes[5].state, 'locked');    // VI -> VII
+
+  // 4. Actively replaying completed Act II while Act IV remains unlocked frontier
+  const replayNodes = buildHistoricalMapNodes({
+    currentStageId: 1,
+    highestUnlockedStage: 3,
+    completedStageIds: [0, 1, 2],
+    collectedScrollIds: [HISTORICAL_SCROLLS[0][0].id, HISTORICAL_SCROLLS[1][0].id],
+    isPlaying: true,
+  });
+  assert.equal(replayNodes[1].status, 'current');
+  assert.equal(replayNodes[1].isCurrent, true);
+  assert.equal(replayNodes[1].isCompleted, true);
+  assert.equal(replayNodes[1].isReplayable, true);
+  assert.equal(replayNodes[3].status, 'unlocked');
+  assert.equal(replayNodes[3].playable, true);
+});
+
+test('Historical map opening camera-pan stays strictly clamped inside parchment bounds and tours chronological waypoints into overview', () => {
+  const scale = 1.62;
+  const maxOffset = 50 * (1 - 1 / scale);
+
+  // 1. Clamping invariant across all 7 Acts and extreme corners prevents exposing blank space outside map edges
+  for (const [x, y] of [
+    [0, 0],
+    [MAP_VIEWBOX_WIDTH, 0],
+    [0, MAP_VIEWBOX_HEIGHT],
+    [MAP_VIEWBOX_WIDTH, MAP_VIEWBOX_HEIGHT],
+    ...Object.values(STAGE_MAP_COORDS).map((c) => [c.x, c.y] as [number, number]),
+  ]) {
+    const cam = computeClampedCameraForPoint(x, y, scale);
+    assert.ok(Math.abs(cam.txPct) <= maxOffset + 1e-6, `txPct ${cam.txPct} exceeded clamp ${maxOffset}`);
+    assert.ok(Math.abs(cam.tyPct) <= maxOffset + 1e-6, `tyPct ${cam.tyPct} exceeded clamp ${maxOffset}`);
+  }
+
+  // 2. Waypoints always trace chronological China progression starting at Act I
+  assert.deepEqual(buildOpeningPanWaypoints(0), [0]);
+  assert.deepEqual(buildOpeningPanWaypoints(3), [0, 1, 2, 3]);
+  assert.deepEqual(buildOpeningPanWaypoints(6), [0, 1, 2, 3, 4, 5, 6]);
+
+  // 3. Multi-stage sweep (Acts I -> II -> III -> IV) pans smoothly across all waypoints then settles to overview
+  const waypoints = buildOpeningPanWaypoints(3);
+  const start = evaluateOpeningCameraPan(waypoints, 0);
+  assert.equal(start.phase, 'panning');
+  assert.equal(start.activeStageId, 0);
+  assert.equal(start.done, false);
+  assert.ok(start.scale > 1.5);
+
+  const visited = new Set<number>();
+  let sawSettling = false;
+  for (let ms = 0; ms <= start.totalDurationMs; ms += 80) {
+    const state = evaluateOpeningCameraPan(waypoints, ms);
+    visited.add(state.activeStageId);
+    if (state.phase === 'settling') sawSettling = true;
+    assert.ok(state.scale >= 1 && state.scale <= 1.65);
+  }
+  assert.deepEqual([...visited].sort(), [0, 1, 2, 3]);
+  assert.equal(sawSettling, true);
+
+  const end = evaluateOpeningCameraPan(waypoints, start.totalDurationMs + 50);
+  assert.equal(end.phase, 'overview');
+  assert.equal(end.scale, 1);
+  assert.equal(end.txPct, 0);
+  assert.equal(end.tyPct, 0);
+  assert.equal(end.activeStageId, 3);
+  assert.equal(end.done, true);
+
+  // 4. Fresh save (Act I only) still performs a gentle zoom-in & pull-back settle cleanly
+  const freshMid = evaluateOpeningCameraPan([0], 500);
+  assert.equal(freshMid.phase, 'panning');
+  assert.ok(freshMid.scale > 1.4);
+  const freshEnd = evaluateOpeningCameraPan([0], freshMid.totalDurationMs + 50);
+  assert.equal(freshEnd.phase, 'overview');
+  assert.equal(freshEnd.scale, 1);
+  assert.equal(freshEnd.done, true);
+});
+
+test('Chibi protagonist enforces 28x28 proportions (~45% head / 30% torso / 25% legs), deltaTime walkFrame cycle, circular foot lift, 25% darker rear leg, and same-direction boots', () => {
+  // 1. True Chibi anatomical proportions on 28px logical grid
+  const headRatio = CHIBI_PROPORTIONS.headHeightPx / CHIBI_PROPORTIONS.totalHeightPx;
+  const torsoRatio = CHIBI_PROPORTIONS.torsoHeightPx / CHIBI_PROPORTIONS.totalHeightPx;
+  const legsRatio = CHIBI_PROPORTIONS.legsHeightPx / CHIBI_PROPORTIONS.totalHeightPx;
+  assert.equal(CHIBI_PROPORTIONS.totalHeightPx, 28);
+  assert.ok(headRatio >= 0.42 && headRatio <= 0.48, `Head ratio ${headRatio} should be ~45%`);
+  assert.ok(torsoRatio >= 0.27 && torsoRatio <= 0.32, `Torso ratio ${torsoRatio} should be ~30%`);
+  assert.ok(legsRatio >= 0.22 && legsRatio <= 0.27, `Legs ratio ${legsRatio} should be ~25%`);
+
+  // 2. Game loop updates animTimer & walkFrame (1..4) with deltaTime when moving on ground, and resets to 0 when stopped
+  const floor = makeFloor();
+  const p = createInitialPlayer(140, 354);
+  for (let i = 0; i < 4; i++) {
+    stepPlayerPhysics(p, emptyInput(), [floor], 0.016, 2000, 0, () => 1);
+  }
+  assert.equal(p.grounded, true);
+  assert.equal(p.animTimer, 0);
+  assert.equal(p.walkFrame, 0);
+
+  const seenWalkFrames = new Set<number>();
+  for (let i = 0; i < 36; i++) {
+    stepPlayerPhysics(p, { ...emptyInput(), right: true }, [floor], 0.016, 2000, 0, () => 1);
+    if (Math.abs(p.vx) > 0.1) {
+      assert.ok(p.animTimer > 0, 'animTimer must advance with deltaTime while running');
+      seenWalkFrames.add(p.walkFrame);
+    }
+  }
+  assert.deepEqual([...seenWalkFrames].sort(), [1, 2, 3, 4], 'Running must cycle through walk frames 1..4');
+
+  // Stopping resets animTimer and walkFrame cleanly to 0
+  p.vx = 0;
+  stepPlayerPhysics(p, emptyInput(), [floor], 0.016, 2000, 0, () => 1);
+  assert.equal(p.animTimer, 0);
+  assert.equal(p.walkFrame, 0);
+
+  // 3. Idle pose: both boots planted flat on hitbox bottom (liftY=0), side-by-side (2-3px stagger), BOTH facing right (+1)
+  const idlePose = computeChibiPoseKinematics(p, 0);
+  assert.equal(idlePose.walkFrame, 0);
+  assert.equal(idlePose.frontLeg.liftY, 0);
+  assert.equal(idlePose.backLeg.liftY, 0);
+  const idleFootGap = Math.abs(idlePose.frontLeg.footX - idlePose.backLeg.footX);
+  assert.ok(idleFootGap >= 2 && idleFootGap <= 3, `Idle feet stagger should be 2-3px (got ${idleFootGap})`);
+  assert.equal(idlePose.frontLeg.toeDir, 1);
+  assert.equal(idlePose.backLeg.toeDir, 1);
+
+  // 4. Running frames 1..4: circular step arc lifts advancing foot 2-3px, adds 1px vertical body bob, and BOTH toes always face +1
+  p.vx = 200;
+  for (const wf of [1, 2, 3, 4] as const) {
+    p.walkFrame = wf;
+    const pose = computeChibiPoseKinematics(p, 0);
+    assert.equal(pose.frontLeg.toeDir, 1, `Front boot must point forward on frame ${wf}`);
+    assert.equal(pose.backLeg.toeDir, 1, `Back boot must point forward on frame ${wf}`);
+    if (wf === 2 || wf === 4) {
+      assert.equal(pose.bodyBobY, 1, `Passing frame ${wf} must apply 1px vertical head/torso bob`);
+      const liftedFoot = wf === 2 ? pose.backLeg : pose.frontLeg;
+      const plantedFoot = wf === 2 ? pose.frontLeg : pose.backLeg;
+      assert.ok(liftedFoot.liftY >= 2 && liftedFoot.liftY <= 3, `Advancing foot must lift 2-3px on passing frame ${wf}`);
+      assert.equal(plantedFoot.liftY, 0, `Supporting foot must stay planted flat on ground on frame ${wf}`);
+    }
+  }
+
+  // 5. Rear leg palette is ~25% darker than front leg palette in both stances
+  const lum = (hex: string) => {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return 0.299 * r + 0.587 * g + 0.114 * b;
+  };
+  for (const stance of ['blue', 'red'] as const) {
+    const pal = CHIBI_HERO_PALETTES[stance];
+    const pantRatio = lum(pal.backPantHi) / lum(pal.frontPantHi);
+    const bootRatio = lum(pal.backBootHi) / lum(pal.frontBootHi);
+    assert.ok(pantRatio >= 0.68 && pantRatio <= 0.78, `${stance} rear trouser should be ~25% darker (got ratio ${pantRatio.toFixed(2)})`);
+    assert.ok(bootRatio >= 0.66 && bootRatio <= 0.78, `${stance} rear boot should be ~25% darker (got ratio ${bootRatio.toFixed(2)})`);
+  }
+});
 
 

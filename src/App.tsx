@@ -9,6 +9,7 @@ import {
   PortraitHandheldDeck,
 } from './components/GameHud';
 import { GlossaryModal } from './components/GlossaryModal';
+import { HistoricalMapModal } from './components/HistoricalMapModal';
 import { Modals } from './components/Modals';
 import { TitleOverlay } from './components/TitleOverlay';
 import { RedDragonEngine } from './game/engine';
@@ -42,6 +43,7 @@ const INITIAL_HUD: HudSnapshot = {
   elapsedTime: 0,
   progressPct: 0,
   highestUnlockedStage: 0,
+  completedStageIds: [],
   muted: false,
   pickupToast: null,
   activeScroll: null,
@@ -79,6 +81,7 @@ export default function App() {
   const engineRef = useRef<RedDragonEngine | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [endingStartSec, setEndingStartSec] = useState(0);
   const [layout, setLayout] = useState<ViewportLayout>(() => readViewportLayout());
 
@@ -149,6 +152,9 @@ export default function App() {
     } else if (params.get('autostart') === '1' || params.has('stage')) {
       engine.startGame(stageId, jumpToBoss, true);
     }
+    if (params.get('map') === '1') {
+      setMapOpen(true);
+    }
 
     return () => {
       engine.destroy();
@@ -170,6 +176,11 @@ export default function App() {
     });
     return () => window.cancelAnimationFrame(raf);
   }, [isPortraitHandheld, layout.width, layout.height, hud.boss?.active]);
+
+  // Freeze physics cleanly while Historical Map or Archives overlay is open
+  useEffect(() => {
+    engineRef.current?.setOverlayPaused(mapOpen || glossaryOpen);
+  }, [mapOpen, glossaryOpen]);
 
   // Allow Esc to close Glossary modal cleanly
   useEffect(() => {
@@ -198,6 +209,7 @@ export default function App() {
       {isPortraitHandheld && (
         <PortraitDockedTopHud
           hud={hud}
+          onOpenMap={() => setMapOpen(true)}
           onToggleMute={() => engineRef.current?.toggleMute()}
           onTogglePause={() => engineRef.current?.togglePause()}
           onRestartStage={() => engineRef.current?.restartStage()}
@@ -241,10 +253,12 @@ export default function App() {
           difficulty={hud.difficulty}
           bestScore={hud.bestScore}
           highestUnlockedStage={hud.highestUnlockedStage}
+          completedStageIds={hud.completedStageIds}
           totalScrollsCollected={hud.totalScrollsAcrossRun}
           muted={hud.muted}
           onChangeDifficulty={(mode) => engineRef.current?.setDifficulty(mode)}
           onStart={(stageId) => engineRef.current?.startGame(stageId, false, false)}
+          onOpenMap={() => setMapOpen(true)}
           onOpenGlossary={() => setGlossaryOpen(true)}
           onToggleMute={() => engineRef.current?.toggleMute()}
         />
@@ -256,6 +270,7 @@ export default function App() {
           hud={hud}
           layoutMode={layout.mode}
           showTouchControls={layout.showTouchControls}
+          onOpenMap={() => setMapOpen(true)}
           onToggleMute={() => engineRef.current?.toggleMute()}
           onTogglePause={() => engineRef.current?.togglePause()}
           onRestartStage={() => engineRef.current?.restartStage()}
@@ -297,10 +312,26 @@ export default function App() {
         onResume={() => engineRef.current?.togglePause()}
         onRestartStage={() => engineRef.current?.restartStage()}
         onNextStage={() => engineRef.current?.nextStage()}
+        onOpenMap={() => setMapOpen(true)}
         onOpenGlossary={() => setGlossaryOpen(true)}
         onChangeDifficulty={(mode) => engineRef.current?.setDifficulty(mode)}
         onReturnTitle={() => engineRef.current?.returnToTitle()}
       />
+
+      {mapOpen && (
+        <HistoricalMapModal
+          currentStageId={hud.stageId}
+          highestUnlockedStage={hud.highestUnlockedStage}
+          completedStageIds={hud.completedStageIds}
+          collectedScrollIds={hud.collectedScrollIds}
+          isPlaying={hud.phase === 'playing' || hud.phase === 'paused'}
+          onPlayStage={(stageId) => {
+            setMapOpen(false);
+            engineRef.current?.replayStage(stageId);
+          }}
+          onClose={() => setMapOpen(false)}
+        />
+      )}
 
       {glossaryOpen && (
         <GlossaryModal

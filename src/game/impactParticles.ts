@@ -13,6 +13,9 @@ export interface ImpactParticleSpec {
   gravity: number;
   drag?: number;
   expandRate?: number;
+  stanceTag?: Stance;
+  pivotLocked?: boolean;
+  pivotOffsetY?: number;
   kind: Particle['kind'];
 }
 
@@ -46,20 +49,20 @@ export function getSurfaceImpactColors(surfaceKind?: Platform['kind'] | null): S
     case 'rice_terrace':
       return { dust: '#e9f5d0', accent: '#65c466', outline: '#1e3a24' };
     case 'snow_rock':
-    case 'ice':
       return { dust: '#f0f9ff', accent: '#7dd3fc', outline: '#1e3a5f' };
     case 'wood_pier':
     case 'chain_bridge':
       return { dust: '#f5e4c8', accent: '#d99a5b', outline: '#3b2010' };
     case 'furnace_deck':
+    case 'rail_car':
       return { dust: '#ffe4c4', accent: '#ff7b29', outline: '#3b150e' };
     case 'neon_deck':
     case 'maglev_train':
       return { dust: '#d8f8ff', accent: '#38bdf8', outline: '#142442' };
     case 'blue_ether':
       return { dust: '#cffafe', accent: '#5eead4', outline: '#0e3b5c' };
-    case 'stone_wall':
-    case 'red_brick':
+    case 'plaza_stone':
+    case 'port_crane':
     case 'breakable_wall':
     case 'solid':
     default:
@@ -67,127 +70,254 @@ export function getSurfaceImpactColors(surfaceKind?: Platform['kind'] | null): S
   }
 }
 
+export interface StanceBurstPalette {
+  readonly primary: string;
+  readonly secondary: string;
+  readonly accent: string;
+  readonly smoke: string;
+  readonly outline: string;
+}
+
 /**
- * Signature multi-layered Minish Cap / Wind Waker particle burst when toggling
- * between Ordem Jade (blue) and Ruptura Carmim (red).
- *
- * Composition:
- *  - 2 concentric crisp expanding shockwave rings (outer primary + inner radiant rim)
- *  - 8 symmetrical 4-point star sparkles snapping radially outward with quick drag
- *  - 6 rising/diagonal geometric elemental diamonds
- *  - 4 horizontal Wind Waker cel-smoke swirls for tactile comic weight
+ * Distinct color-coded Stance-Switch energy palettes:
+ * - Ordem Jade ('blue'): Imperial Jade-green (#10b981) with luminous celadon (#6ee7b7) & emerald (#34d399)
+ * - Ruptura Carmim ('red'): Martial Crimson-red (#dc2626) with bright vermilion (#ff4d6d) & fiery gold (#ffe066)
+ */
+export const STANCE_BURST_PALETTES: Record<Stance, StanceBurstPalette> = {
+  blue: {
+    primary: '#10b981',
+    secondary: '#6ee7b7',
+    accent: '#34d399',
+    smoke: '#d1fae5',
+    outline: '#063b2b',
+  },
+  red: {
+    primary: '#dc2626',
+    secondary: '#ffe066',
+    accent: '#ff4d6d',
+    smoke: '#fecdd3',
+    outline: '#3b0a14',
+  },
+};
+
+/**
+ * Returns the player's exact bottom-center sprite & transform pivot point (cx, bottomY).
+ */
+export function getPlayerPivotPoint(player: {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}): { x: number; y: number } {
+  return {
+    x: player.x + player.w * 0.5,
+    y: player.y + player.h,
+  };
+}
+
+/**
+ * Specialized Stance-Switch particle burst emitted specifically at the player's pivot point
+ * during transitions between Ordem Jade (Jade-green) and Ruptura Carmim (Crimson-red):
+ *  - Ground-plane pivot ripple locked directly at (pivotX, pivotY)
+ *  - Dual concentric stance rings locked to the player's live pivot core (pivotY - 22)
+ *  - Ordem Jade: Harmonic Jade-green crystal diamonds, celadon 4-point star sparkles & jade mist
+ *  - Ruptura Carmim: Explosive Crimson-red radial slashes, searing crimson-gold sparks & crimson smoke
  */
 export function createStanceSwitchBurst(
-  cx: number,
-  cy: number,
+  pivotX: number,
+  pivotY: number,
   nextStance: Stance
 ): ImpactParticleSpec[] {
-  const isBlue = nextStance === 'blue';
-  const primary = isBlue ? '#29b6f6' : '#f03e3e';
-  const secondary = isBlue ? '#a5f3fc' : '#ffe066';
-  const gemColor = isBlue ? '#2dd4bf' : '#ff7b29';
-  const smokeColor = isBlue ? '#e0f7ff' : '#fff0db';
-  const outline = isBlue ? '#12264a' : '#3d0e16';
+  const isJade = nextStance === 'blue';
+  const pal = STANCE_BURST_PALETTES[nextStance];
+  const coreOffsetY = -22;
+  const coreY = pivotY + coreOffsetY;
 
   const specs: ImpactParticleSpec[] = [];
 
-  // 1. Primary outer expanding cel-shaded shockwave ring
+  // 1. Primary outer expanding stance ring — locked to player pivot core
   specs.push({
-    x: cx,
-    y: cy,
+    x: pivotX,
+    y: coreY,
     vx: 0,
     vy: 0,
-    size: 12,
-    color: primary,
-    secondaryColor: '#ffffff',
-    outlineColor: outline,
-    maxLife: 0.34,
+    size: isJade ? 12 : 14,
+    color: pal.primary,
+    secondaryColor: pal.secondary,
+    outlineColor: pal.outline,
+    maxLife: isJade ? 0.48 : 0.44,
     gravity: 0,
-    expandRate: 155,
+    expandRate: isJade ? 118 : 152,
+    stanceTag: nextStance,
+    pivotLocked: true,
+    pivotOffsetY: coreOffsetY,
     kind: 'ring',
   });
 
-  // 2. Inner contrasting geometric burst ring (tighter & snappier)
+  // 2. Inner radiant core ring — locked to player pivot core
   specs.push({
-    x: cx,
-    y: cy,
+    x: pivotX,
+    y: coreY,
     vx: 0,
     vy: 0,
     size: 7,
-    color: secondary,
+    color: pal.secondary,
     secondaryColor: '#ffffff',
-    outlineColor: outline,
-    maxLife: 0.24,
+    outlineColor: pal.outline,
+    maxLife: isJade ? 0.36 : 0.32,
     gravity: 0,
-    expandRate: 112,
+    expandRate: isJade ? 88 : 116,
+    stanceTag: nextStance,
+    pivotLocked: true,
+    pivotOffsetY: coreOffsetY,
     kind: 'ring',
   });
 
-  // 3. 8-point symmetrical radial star-sparkle ring (alternating speed & tone)
-  const starCount = 8;
-  for (let i = 0; i < starCount; i++) {
-    const angle = (i / starCount) * Math.PI * 2 + (isBlue ? 0 : Math.PI / 8);
-    const fast = i % 2 === 0;
-    const speed = fast ? 245 : 170;
-    specs.push({
-      x: cx + Math.cos(angle) * 8,
-      y: cy + Math.sin(angle) * 8,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 18,
-      size: fast ? 7 : 5,
-      color: fast ? secondary : primary,
-      secondaryColor: '#ffffff',
-      outlineColor: outline,
-      maxLife: fast ? 0.42 : 0.34,
-      gravity: 40,
-      drag: 3.6,
-      kind: 'spark',
-    });
-  }
+  // 3. Ground-level pivot energy ripple directly at exact (pivotX, pivotY)
+  specs.push({
+    x: pivotX,
+    y: pivotY,
+    vx: 0,
+    vy: 0,
+    size: isJade ? 10 : 12,
+    color: pal.accent,
+    secondaryColor: pal.secondary,
+    outlineColor: pal.outline,
+    maxLife: isJade ? 0.42 : 0.38,
+    gravity: 0,
+    expandRate: isJade ? 112 : 142,
+    stanceTag: nextStance,
+    pivotLocked: true,
+    pivotOffsetY: 0,
+    kind: 'ring',
+  });
 
-  // 4. 6 crisp geometric elemental diamonds fanning outward & slightly upward
-  const diamondAngles = [-2.6, -2.05, -1.05, -0.55, 0.32, 2.82];
-  for (let i = 0; i < diamondAngles.length; i++) {
-    const angle = diamondAngles[i];
-    const speed = 135 + (i % 2) * 55;
-    specs.push({
-      x: cx + Math.cos(angle) * 6,
-      y: cy + Math.sin(angle) * 6,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 35,
-      size: i % 2 === 0 ? 8 : 6,
-      color: i % 2 === 0 ? gemColor : primary,
-      secondaryColor: secondary,
-      outlineColor: outline,
-      maxLife: 0.46,
-      gravity: 160,
-      drag: 2.2,
-      kind: 'diamond',
-    });
-  }
+  if (isJade) {
+    // ORDEM JADE: Precise Jade-green crystalline dispersion — 8 jade diamonds + 8 celadon star sparkles
+    const count = 8;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      const speed = i % 2 === 0 ? 210 : 160;
+      specs.push({
+        x: pivotX + Math.cos(angle) * 6,
+        y: coreY + Math.sin(angle) * 6,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 18,
+        size: i % 2 === 0 ? 9 : 7,
+        color: i % 2 === 0 ? pal.primary : pal.accent,
+        secondaryColor: pal.secondary,
+        outlineColor: pal.outline,
+        maxLife: 0.56,
+        gravity: 34,
+        drag: 3.1,
+        stanceTag: nextStance,
+        kind: 'diamond',
+      });
 
-  // 5. 4 crisp Wind Waker cel-smoke puffs kicking symmetrically outward
-  const smokeOffsets: Array<[number, number, number, number]> = [
-    [-12, 8, -110, -28],
-    [12, 8, 110, -28],
-    [-8, -10, -78, -68],
-    [8, -10, 78, -68],
-  ];
-  for (const [ox, oy, vx, vy] of smokeOffsets) {
-    specs.push({
-      x: cx + ox,
-      y: cy + oy,
-      vx,
-      vy,
-      size: 9,
-      color: smokeColor,
-      secondaryColor: secondary,
-      outlineColor: outline,
-      maxLife: 0.36,
-      gravity: -20,
-      drag: 4.5,
-      kind: 'smoke',
-    });
+      const starAngle = angle + Math.PI / count;
+      specs.push({
+        x: pivotX + Math.cos(starAngle) * 8,
+        y: coreY + Math.sin(starAngle) * 8,
+        vx: Math.cos(starAngle) * 240,
+        vy: Math.sin(starAngle) * 240 - 20,
+        size: 7,
+        color: pal.secondary,
+        secondaryColor: '#ffffff',
+        outlineColor: pal.outline,
+        maxLife: 0.52,
+        gravity: 16,
+        drag: 3.5,
+        stanceTag: nextStance,
+        kind: 'spark',
+      });
+    }
+
+    // 4 symmetrical jade-mist smoke swirls lifting cleanly from the pivot
+    const mistOffsets: Array<[number, number, number, number]> = [
+      [-10, -2, -108, -26],
+      [10, -2, 108, -26],
+      [-7, -18, -74, -62],
+      [7, -18, 74, -62],
+    ];
+    for (const [ox, oy, vx, vy] of mistOffsets) {
+      specs.push({
+        x: pivotX + ox,
+        y: pivotY + oy,
+        vx,
+        vy,
+        size: 10,
+        color: pal.smoke,
+        secondaryColor: pal.secondary,
+        outlineColor: pal.outline,
+        maxLife: 0.52,
+        gravity: -24,
+        drag: 4.0,
+        stanceTag: nextStance,
+        kind: 'smoke',
+      });
+    }
+  } else {
+    // RUPTURA CARMIM: Explosive Crimson-red eruption — 8 fiery radial slashes + 6 crimson-gold sparks + 6 billowing smoke puffs
+    const slashCount = 8;
+    for (let i = 0; i < slashCount; i++) {
+      const angle = (i / slashCount) * Math.PI * 2 + Math.PI / 8;
+      const speed = i % 2 === 0 ? 315 : 250;
+      specs.push({
+        x: pivotX + Math.cos(angle) * 6,
+        y: coreY + Math.sin(angle) * 6,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 14,
+        size: i % 2 === 0 ? 10 : 8,
+        color: i % 2 === 0 ? pal.accent : pal.primary,
+        secondaryColor: pal.secondary,
+        outlineColor: pal.outline,
+        maxLife: 0.44,
+        gravity: 35,
+        drag: 3.0,
+        stanceTag: nextStance,
+        kind: 'slash',
+      });
+    }
+
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      const speed = 225 + (i % 2) * 72;
+      specs.push({
+        x: pivotX + Math.cos(angle) * 6,
+        y: coreY + Math.sin(angle) * 6,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 44,
+        size: i % 2 === 0 ? 8 : 6,
+        color: i % 2 === 0 ? pal.primary : pal.secondary,
+        secondaryColor: '#ffffff',
+        outlineColor: pal.outline,
+        maxLife: 0.52,
+        gravity: 190,
+        drag: 2.0,
+        stanceTag: nextStance,
+        kind: 'spark',
+      });
+    }
+
+    // 6 thick crimson-tinted billowing Metal Slug smoke puffs from the pivot
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2 + 0.35;
+      specs.push({
+        x: pivotX + Math.cos(angle) * 8,
+        y: pivotY - 8 + Math.sin(angle) * 8,
+        vx: Math.cos(angle) * 140,
+        vy: Math.sin(angle) * 105 - 30,
+        size: 11,
+        color: i % 2 === 0 ? pal.smoke : '#fda4af',
+        secondaryColor: pal.primary,
+        outlineColor: pal.outline,
+        maxLife: 0.54,
+        gravity: -28,
+        drag: 3.9,
+        stanceTag: nextStance,
+        kind: 'smoke',
+      });
+    }
   }
 
   return specs;

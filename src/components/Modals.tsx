@@ -7,6 +7,7 @@ interface ModalsProps {
   onResume: () => void;
   onRestartStage: () => void;
   onNextStage: () => void;
+  onOpenMap: () => void;
   onOpenGlossary: () => void;
   onChangeDifficulty: (mode: DifficultyMode) => void;
   onReturnTitle: () => void;
@@ -20,6 +21,7 @@ export function Modals({
   onResume,
   onRestartStage,
   onNextStage,
+  onOpenMap,
   onOpenGlossary,
   onChangeDifficulty,
   onReturnTitle,
@@ -136,6 +138,13 @@ export function Modals({
               className="sv-btn-primary w-full py-3 px-4 text-sm font-display font-bold cursor-pointer"
             >
               Continuar
+            </button>
+            <button
+              type="button"
+              onClick={onOpenMap}
+              className="sv-btn-wood w-full py-2.5 px-4 text-sm font-bold cursor-pointer"
+            >
+              Mapa Histórico ({hud.completedStageIds.length}/7)
             </button>
             <button
               type="button"
@@ -266,6 +275,13 @@ export function Modals({
                 Tentar Novamente
               </button>
             )}
+            <button
+              type="button"
+              onClick={onOpenMap}
+              className="sv-btn-wood py-3 px-4 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap"
+            >
+              Mapa Histórico
+            </button>
             <button
               type="button"
               onClick={onReturnTitle}
