@@ -1,12 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT_BACKGROUNDS, computeParallaxOffset, getActBackground } from './backgrounds';
+import { RetroAudioEngine } from './audio';
 import { BOSS_THEMES, getBossTheme } from './bossThemes';
 import {
   CHIBI_HERO_PALETTES,
   CHIBI_PROPORTIONS,
   computeChibiPoseKinematics,
 } from './chibiHero';
+import {
+  BackgroundMusicManager,
+  CHIPTUNE_TRACKS,
+  DEFAULT_MUSIC_VOLUME,
+  computeCrossfadeGains,
+  computeEffectiveMusicGain,
+  computeLookaheadSteps,
+  getTrackForStage,
+} from './musicManager';
 import { ENDING_ERAS, ENDING_TIMELINE, evaluateEndingState, lerpHexColor } from './endingTimeline';
 import {
   STANCE_BURST_PALETTES,
@@ -1288,5 +1298,92 @@ test('Chibi protagonist enforces 28x28 proportions (~45% head / 30% torso / 25% 
     assert.ok(bootRatio >= 0.66 && bootRatio <= 0.78, `${stance} rear boot should be ~25% darker (got ratio ${bootRatio.toFixed(2)})`);
   }
 });
+
+test('BackgroundMusicManager defines unique chiptune tracks for all 7 stages, schedules seamless 32-step loops, crossfades smoothly, and links volume to mute state', () => {
+  // 1. All 7 historical stages map 1-to-1 to distinct stage-specific 32-step chiptune tracks
+  const stageTracks = ([0, 1, 2, 3, 4, 5, 6] as const).map((id) => getTrackForStage(id));
+  assert.equal(new Set(stageTracks).size, 7, 'Every one of the 7 stages must have its own unique chiptune track');
+
+  const allTrackIds = Object.keys(CHIPTUNE_TRACKS) as Array<keyof typeof CHIPTUNE_TRACKS>;
+  assert.equal(allTrackIds.length, 10, 'Should have title + 7 stage tracks + boss + ending');
+  const melodies = new Set<string>();
+  for (const id of allTrackIds) {
+    const spec = CHIPTUNE_TRACKS[id];
+    assert.equal(spec.lead.length, 32, `${id} lead must be 32 steps`);
+    assert.equal(spec.bass.length, 32, `${id} bass must be 32 steps`);
+    assert.equal(spec.arp.length, 32, `${id} arp must be 32 steps`);
+    assert.ok(spec.bpm >= 80 && spec.bpm <= 170, `${id} BPM ${spec.bpm} should be in playable chiptune range`);
+    assert.ok(spec.title.length > 3);
+    melodies.add(spec.lead.join(','));
+  }
+  assert.equal(melodies.size, 10, 'Every track must have a distinct melody');
+
+  // 2. Seamless lookahead looping across the 31 -> 0 wraparound boundary with exact step timing
+  const stepSec = 0.25;
+  const pass1 = computeLookaheadSteps(10.0, 9.95, 0.4, stepSec, 30, 32);
+  assert.deepEqual(
+    pass1.events.map((e) => e.stepIndex),
+    [30, 31],
+    'Lookahead pass 1 should schedule steps 30 and 31'
+  );
+  assert.equal(pass1.nextStep, 0, 'Step index must wrap seamlessly from 31 to 0');
+  assert.ok(Math.abs(pass1.nextNoteTime - 10.5) < 1e-9, 'Next note timestamp must advance without drift');
+
+  const pass2 = computeLookaheadSteps(pass1.nextNoteTime, 10.45, 0.4, stepSec, pass1.nextStep, 32);
+  assert.deepEqual(
+    pass2.events.map((e) => e.stepIndex),
+    [0, 1],
+    'Lookahead pass 2 should continue seamlessly on steps 0 and 1'
+  );
+  assert.ok(Math.abs(pass2.events[0].time - (pass1.events[1].time + stepSec)) < 1e-9, 'Zero gap across loop wrap');
+
+  // 3. Equal-power crossfade maintains smooth energy across stage transitions
+  const cfStart = computeCrossfadeGains(0);
+  const cfMid = computeCrossfadeGains(0.5);
+  const cfEnd = computeCrossfadeGains(1);
+  assert.ok(Math.abs(cfStart.outgoing - 1) < 1e-6 && Math.abs(cfStart.incoming) < 1e-6);
+  assert.ok(Math.abs(cfEnd.outgoing) < 1e-6 && Math.abs(cfEnd.incoming - 1) < 1e-6);
+  const midPower = cfMid.outgoing * cfMid.outgoing + cfMid.incoming * cfMid.incoming;
+  assert.ok(Math.abs(midPower - 1) < 1e-6, 'Equal-power crossfade must hold constant loudness at midpoint');
+
+  // 4. Effective gain computation links user volume, mute state, and pause ducking
+  const fullGain = computeEffectiveMusicGain({ volume: 0.8, muted: false, paused: false });
+  const pausedGain = computeEffectiveMusicGain({ volume: 0.8, muted: false, paused: true });
+  const mutedGain = computeEffectiveMusicGain({ volume: 0.8, muted: true, paused: false });
+  assert.ok(fullGain > 0);
+  assert.ok(pausedGain > 0 && pausedGain < fullGain, 'Paused state should smoothly duck music gain');
+  assert.equal(mutedGain, 0, 'Muted state must force effective music gain to 0');
+
+  // 5. BackgroundMusicManager + RetroAudioEngine bidirectional mute <-> volume synchronization & stage transitions
+  const mgr = new BackgroundMusicManager(0.8);
+  assert.equal(mgr.getCurrentTrack(), 'title');
+  mgr.transitionToStage(0);
+  assert.equal(mgr.getCurrentTrack(), 'stage0');
+  assert.equal(mgr.getState().trackTitle, 'Porto de Cantão');
+  mgr.transitionToStage(5);
+  assert.equal(mgr.getCurrentTrack(), 'stage5');
+  assert.equal(mgr.getState().trackTitle, 'Neon de Shenzhen');
+  mgr.transitionTo('boss');
+  assert.equal(mgr.getCurrentTrack(), 'boss');
+
+  const engineAudio = new RetroAudioEngine();
+  engineAudio.setMusicVolume(0.6);
+  assert.equal(engineAudio.isMuted(), false);
+  assert.ok(Math.abs(engineAudio.getMusicVolume() - 0.6) < 1e-6);
+  engineAudio.setMuted(true);
+  assert.equal(engineAudio.isMuted(), true);
+  assert.ok(Math.abs(engineAudio.getMusicVolume() - 0.6) < 1e-6, 'Muting must preserve user volume preference');
+  // Raising volume above 0 while muted automatically unmutes
+  engineAudio.setMusicVolume(0.45);
+  assert.equal(engineAudio.isMuted(), false, 'Adjusting volume > 0 while muted must unmute cleanly');
+  assert.ok(Math.abs(engineAudio.getMusicVolume() - 0.45) < 1e-6);
+  // Dragging volume to 0 then explicitly unmuting restores audible default volume
+  engineAudio.setMusicVolume(0);
+  engineAudio.setMuted(true);
+  engineAudio.setMuted(false);
+  assert.equal(engineAudio.isMuted(), false);
+  assert.equal(engineAudio.getMusicVolume(), DEFAULT_MUSIC_VOLUME);
+});
+
 
 

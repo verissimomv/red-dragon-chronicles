@@ -631,6 +631,12 @@ export class RedDragonEngine {
     this.emitHud(true);
   }
 
+  public setMusicVolume(volume: number): void {
+    this.audio.unlock();
+    this.audio.setMusicVolume(volume);
+    this.emitHud(true);
+  }
+
   public triggerTouchAction(action: 'jump' | 'dash' | 'stance' | 'ability' | 'weapon'): void {
     this.audio.unlock();
     if (this.phase !== 'playing') return;
@@ -2339,7 +2345,9 @@ export class RedDragonEngine {
     const bossKey = this.boss && this.boss.active ? `${this.boss.hp}:${this.boss.phase}:${this.boss.shieldActive}` : 'none';
     const confused = this.player.confusionTimer > 0;
     const lowGravity = Boolean(this.boss && this.boss.active && (this.boss.gravityDistortTimer ?? 0) > 0);
-    const nextKey = `${this.phase}|${this.difficulty}|${this.stageId}|${this.player.hp}|${this.player.maxHp}|${this.player.stance}|${this.player.weapon ?? 'none'}|${this.player.weaponCooldown <= 0}|${confused}|${lowGravity}|${this.pickupToast?.title ?? 'none'}|${dashPctRounded}|${bluePlatformsActive}|${scrollsCollected}|${Math.round(this.score)}|${this.audio.isMuted()}|${this.activeCutscene?.id ?? 'none'}|${this.activeCrossroads?.id ?? 'none'}|${bossKey}`;
+    const musicVolPct = Math.round(this.audio.getMusicVolume() * 100);
+    const trackTitle = this.audio.getCurrentTrackTitle();
+    const nextKey = `${this.phase}|${this.difficulty}|${this.stageId}|${this.player.hp}|${this.player.maxHp}|${this.player.stance}|${this.player.weapon ?? 'none'}|${this.player.weaponCooldown <= 0}|${confused}|${lowGravity}|${this.pickupToast?.title ?? 'none'}|${dashPctRounded}|${bluePlatformsActive}|${scrollsCollected}|${Math.round(this.score)}|${this.audio.isMuted()}|${musicVolPct}|${trackTitle}|${this.activeCutscene?.id ?? 'none'}|${this.activeCrossroads?.id ?? 'none'}|${bossKey}`;
 
     if (!force && nextKey === this.lastHudKey) {
       return;
@@ -2378,6 +2386,8 @@ export class RedDragonEngine {
       highestUnlockedStage: this.highestUnlockedStage,
       completedStageIds: [...this.completedStageIds].sort((a, b) => a - b),
       muted: this.audio.isMuted(),
+      musicVolume: this.audio.getMusicVolume(),
+      musicTrackTitle: trackTitle,
       pickupToast: this.pickupToast,
       activeScroll: this.activeScroll,
       activeCutscene: this.activeCutscene,

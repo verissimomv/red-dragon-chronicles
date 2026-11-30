@@ -515,6 +515,8 @@ export interface HudSnapshot {
   highestUnlockedStage: StageId;
   completedStageIds: StageId[];
   muted: boolean;
+  musicVolume: number;
+  musicTrackTitle: string;
   pickupToast: { title: string; subtitle: string; accent: string } | null;
   activeScroll: HistoricalScrollData | null;
   activeCutscene: CutsceneDefinition | null;

@@ -16,6 +16,7 @@ interface GameHudProps extends TouchHandlers {
   showTouchControls: boolean;
   onOpenMap: () => void;
   onToggleMute: () => void;
+  onChangeMusicVolume: (volume: number) => void;
   onTogglePause: () => void;
   onRestartStage: () => void;
 }
@@ -619,6 +620,7 @@ export function GameHud({
   showTouchControls,
   onOpenMap,
   onToggleMute,
+  onChangeMusicVolume,
   onTogglePause,
   onRestartStage,
   onTouchDir,
@@ -828,14 +830,53 @@ export function GameHud({
               </div>
             )}
 
-            <UtilityButtons
-              muted={hud.muted}
-              compact={isLandscapeMobile}
-              onOpenMap={onOpenMap}
-              onToggleMute={onToggleMute}
-              onTogglePause={onTogglePause}
-              onRestartStage={onRestartStage}
-            />
+            <div className="flex flex-col items-end gap-1.5 shrink-0">
+              <UtilityButtons
+                muted={hud.muted}
+                compact={isLandscapeMobile}
+                onOpenMap={onOpenMap}
+                onToggleMute={onToggleMute}
+                onTogglePause={onTogglePause}
+                onRestartStage={onRestartStage}
+              />
+
+              {!isLandscapeMobile && (
+                <div
+                  className="sv-wood-box px-2 py-1 flex items-center gap-1.5 pointer-events-auto w-full justify-between"
+                  title={`Trilha atual: ${hud.musicTrackTitle}`}
+                >
+                  <svg
+                    viewBox="0 0 12 12"
+                    className="w-3 h-3 shrink-0"
+                    shapeRendering="crispEdges"
+                    aria-hidden="true"
+                  >
+                    <rect x="4" y="2" width="6" height="2" fill={hud.muted ? '#8a7254' : '#8c231c'} />
+                    <rect x="4" y="4" width="2" height="5" fill={hud.muted ? '#8a7254' : '#8c231c'} />
+                    <rect x="8" y="4" width="2" height="4" fill={hud.muted ? '#8a7254' : '#8c231c'} />
+                    <rect x="2" y="8" width="4" height="2" fill={hud.muted ? '#8a7254' : '#8c231c'} />
+                    <rect x="6" y="7" width="4" height="2" fill={hud.muted ? '#8a7254' : '#8c231c'} />
+                  </svg>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    tabIndex={-1}
+                    data-testid="hud-music-volume"
+                    aria-label="Volume da música"
+                    value={hud.muted ? 0 : Math.round(hud.musicVolume * 100)}
+                    onChange={(e) => onChangeMusicVolume(Number(e.target.value) / 100)}
+                    onMouseUp={(e) => e.currentTarget.blur()}
+                    onTouchEnd={(e) => e.currentTarget.blur()}
+                    className="w-[82px] h-1.5 accent-[#8c231c] cursor-pointer"
+                  />
+                  <span className="text-[10px] font-mono-num font-bold text-[#5e381d] w-7 text-right">
+                    {hud.muted ? 'OFF' : `${Math.round(hud.musicVolume * 100)}%`}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

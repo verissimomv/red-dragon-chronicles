@@ -45,6 +45,8 @@ const INITIAL_HUD: HudSnapshot = {
   highestUnlockedStage: 0,
   completedStageIds: [],
   muted: false,
+  musicVolume: 0.75,
+  musicTrackTitle: 'Crônica da Manhã',
   pickupToast: null,
   activeScroll: null,
   activeCutscene: null,
@@ -256,11 +258,13 @@ export default function App() {
           completedStageIds={hud.completedStageIds}
           totalScrollsCollected={hud.totalScrollsAcrossRun}
           muted={hud.muted}
+          musicVolume={hud.musicVolume}
           onChangeDifficulty={(mode) => engineRef.current?.setDifficulty(mode)}
           onStart={(stageId) => engineRef.current?.startGame(stageId, false, false)}
           onOpenMap={() => setMapOpen(true)}
           onOpenGlossary={() => setGlossaryOpen(true)}
           onToggleMute={() => engineRef.current?.toggleMute()}
+          onChangeMusicVolume={(vol) => engineRef.current?.setMusicVolume(vol)}
         />
       )}
 
@@ -272,6 +276,7 @@ export default function App() {
           showTouchControls={layout.showTouchControls}
           onOpenMap={() => setMapOpen(true)}
           onToggleMute={() => engineRef.current?.toggleMute()}
+          onChangeMusicVolume={(vol) => engineRef.current?.setMusicVolume(vol)}
           onTogglePause={() => engineRef.current?.togglePause()}
           onRestartStage={() => engineRef.current?.restartStage()}
           onTouchDir={handleTouchDir}
@@ -315,6 +320,8 @@ export default function App() {
         onOpenMap={() => setMapOpen(true)}
         onOpenGlossary={() => setGlossaryOpen(true)}
         onChangeDifficulty={(mode) => engineRef.current?.setDifficulty(mode)}
+        onToggleMute={() => engineRef.current?.toggleMute()}
+        onChangeMusicVolume={(vol) => engineRef.current?.setMusicVolume(vol)}
         onReturnTitle={() => engineRef.current?.returnToTitle()}
       />
 

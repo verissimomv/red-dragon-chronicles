@@ -12,11 +12,13 @@ interface TitleOverlayProps {
   completedStageIds: readonly StageId[];
   totalScrollsCollected: number;
   muted: boolean;
+  musicVolume: number;
   onChangeDifficulty: (mode: DifficultyMode) => void;
   onStart: (stageId: StageId) => void;
   onOpenMap: () => void;
   onOpenGlossary: () => void;
   onToggleMute: () => void;
+  onChangeMusicVolume: (volume: number) => void;
 }
 
 type TitleTab = 'mode' | 'acts' | 'controls';
@@ -60,11 +62,13 @@ export function TitleOverlay({
   completedStageIds,
   totalScrollsCollected,
   muted,
+  musicVolume,
   onChangeDifficulty,
   onStart,
   onOpenMap,
   onOpenGlossary,
   onToggleMute,
+  onChangeMusicVolume,
 }: TitleOverlayProps) {
   const [activeTab, setActiveTab] = useState<TitleTab>('mode');
   const completedSet = new Set<StageId>(completedStageIds);
@@ -407,44 +411,67 @@ export function TitleOverlay({
     </button>
   );
 
+  const effectiveVolPct = muted ? 0 : Math.round(musicVolume * 100);
+
   const audioButton = (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.currentTarget.blur();
-        onToggleMute();
-      }}
-      aria-label={muted ? 'Ativar áudio' : 'Silenciar áudio'}
-      className="sv-btn-wood inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd859]"
-    >
-      <svg
-        viewBox="0 0 16 16"
-        className="w-4 h-4"
-        shapeRendering="crispEdges"
-        fill="currentColor"
-        aria-hidden="true"
+    <div className="sv-wood-box inline-flex items-center gap-2 px-2.5 py-1.5 sm:px-3 sm:py-1.5 shrink-0">
+      <button
+        type="button"
+        data-testid="title-toggle-mute"
+        onClick={(e) => {
+          e.currentTarget.blur();
+          onToggleMute();
+        }}
+        aria-label={muted ? 'Ativar áudio' : 'Silenciar áudio'}
+        title="Silenciar ou ativar áudio [M]"
+        className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#3b1f10] hover:text-[#8c231c] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd859]"
       >
-        <rect x="2" y="6" width="3" height="4" />
-        <rect x="5" y="4" width="2" height="8" />
-        <rect x="7" y="2" width="2" height="12" />
-        {muted ? (
-          <>
-            <rect x="11" y="5" width="2" height="2" fill="#b91c1c" />
-            <rect x="13" y="7" width="2" height="2" fill="#b91c1c" />
-            <rect x="11" y="9" width="2" height="2" fill="#b91c1c" />
-            <rect x="13" y="5" width="2" height="2" fill="#b91c1c" />
-            <rect x="11" y="7" width="2" height="2" fill="#b91c1c" />
-            <rect x="13" y="9" width="2" height="2" fill="#b91c1c" />
-          </>
-        ) : (
-          <>
-            <rect x="11" y="5" width="2" height="6" />
-            <rect x="14" y="3" width="2" height="10" />
-          </>
-        )}
-      </svg>
-      <span>{muted ? 'Áudio Mudo [M]' : 'Trilha Chiptune [M]'}</span>
-    </button>
+        <svg
+          viewBox="0 0 16 16"
+          className="w-4 h-4 shrink-0"
+          shapeRendering="crispEdges"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <rect x="2" y="6" width="3" height="4" />
+          <rect x="5" y="4" width="2" height="8" />
+          <rect x="7" y="2" width="2" height="12" />
+          {muted || musicVolume <= 0 ? (
+            <>
+              <rect x="11" y="5" width="2" height="2" fill="#b91c1c" />
+              <rect x="13" y="7" width="2" height="2" fill="#b91c1c" />
+              <rect x="11" y="9" width="2" height="2" fill="#b91c1c" />
+              <rect x="13" y="5" width="2" height="2" fill="#b91c1c" />
+              <rect x="11" y="7" width="2" height="2" fill="#b91c1c" />
+              <rect x="13" y="9" width="2" height="2" fill="#b91c1c" />
+            </>
+          ) : (
+            <>
+              <rect x="11" y="5" width="2" height="6" />
+              <rect x="14" y="3" width="2" height="10" />
+            </>
+          )}
+        </svg>
+        <span className="hidden sm:inline">{muted ? 'Mudo [M]' : 'Música [M]'}</span>
+      </button>
+
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={effectiveVolPct}
+        data-testid="title-music-volume"
+        aria-label="Volume da música"
+        onChange={(e) => onChangeMusicVolume(Number(e.target.value) / 100)}
+        onMouseUp={(e) => e.currentTarget.blur()}
+        onTouchEnd={(e) => e.currentTarget.blur()}
+        className="w-16 sm:w-20 h-2 accent-[#8c231c] cursor-pointer"
+      />
+      <span className="text-[11px] font-mono-num font-bold text-[#6e3518] w-7 text-right">
+        {effectiveVolPct}%
+      </span>
+    </div>
   );
 
   const launchCluster = (

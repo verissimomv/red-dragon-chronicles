@@ -10,6 +10,8 @@ interface ModalsProps {
   onOpenMap: () => void;
   onOpenGlossary: () => void;
   onChangeDifficulty: (mode: DifficultyMode) => void;
+  onToggleMute: () => void;
+  onChangeMusicVolume: (volume: number) => void;
   onReturnTitle: () => void;
 }
 
@@ -24,6 +26,8 @@ export function Modals({
   onOpenMap,
   onOpenGlossary,
   onChangeDifficulty,
+  onToggleMute,
+  onChangeMusicVolume,
   onReturnTitle,
 }: ModalsProps) {
   const actRoman = ROMAN_ACTS[hud.stageId] ?? String(hud.stageId + 1);
@@ -127,6 +131,43 @@ export function Modals({
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Music Volume & Linked Mute Control */}
+          <div className="mt-3.5 pt-3 border-t-2 border-[#c99e63]">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="text-[11px] font-display font-bold text-[#6e3518] truncate">
+                TRILHA: <span className="text-[#8c231c]">{hud.musicTrackTitle}</span>
+              </div>
+              <button
+                type="button"
+                data-testid="pause-toggle-mute"
+                onClick={onToggleMute}
+                className={`px-2 py-0.5 text-[10px] font-bold border-2 cursor-pointer transition-colors ${
+                  hud.muted
+                    ? 'bg-[#8c231c] border-[#4a1410] text-[#fff6df]'
+                    : 'bg-[#fff5dc] border-[#8c481e] text-[#3b1f10] hover:bg-[#ffe8b3]'
+                }`}
+              >
+                {hud.muted ? 'Mudo [M]' : 'Ativo [M]'}
+              </button>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                data-testid="pause-music-volume"
+                aria-label="Volume da trilha sonora"
+                value={hud.muted ? 0 : Math.round(hud.musicVolume * 100)}
+                onChange={(e) => onChangeMusicVolume(Number(e.target.value) / 100)}
+                className="flex-1 h-2 accent-[#8c231c] cursor-pointer"
+              />
+              <span className="text-xs font-mono-num font-bold text-[#3b1f10] w-9 text-right">
+                {hud.muted ? '0%' : `${Math.round(hud.musicVolume * 100)}%`}
+              </span>
             </div>
           </div>
 
